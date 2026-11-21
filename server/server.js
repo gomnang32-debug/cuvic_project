@@ -4,7 +4,8 @@
 //          PORT=8787  DEMO=0(데모 학교 끄기)
 //   사이트:  http://localhost:8787   (공부 타이머 · 내 기록 · 대항전 · 캠퍼스)
 //   학교 등록 요청 관리: http://localhost:8787/admin  (이 PC에서만, 또는 ADMIN_KEY 설정 시 /admin?key=…)
-//   인터넷 배포: HOST=0.0.0.0, PORT=(호스팅이 정함), DATA_DIR=(영구 디스크 경로), ADMIN_KEY=(관리 비밀번호)
+//   인터넷 배포: HOST=0.0.0.0, PORT=(호스팅이 정함), ADMIN_KEY=(관리 비밀번호)
+//            기록 저장: SUPABASE_URL + SUPABASE_SECRET_KEY (Supabase, 권장) 또는 DATA_DIR=(영구 디스크 경로)
 //   조작 방지: TRUST_PROXY=1(프록시 뒤), REGISTER_LIMIT=20, DAY_CAP_HOURS=16, MIN_ACCOUNT_AGE_HOURS=0 (README 참고)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -14,12 +15,13 @@ import { fileURLToPath } from 'node:url';
 import { buildLeague, ranked, userScore, SCHOOLS, DEPTS } from '../extension/lib/sim.js';
 import { dateKey, kstMidnight } from '../extension/lib/util.js';
 import { resolveSchool, norm } from '../extension/lib/schools.js';
+import { openStore } from './store.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || (process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1');
 const DEMO = process.env.DEMO !== '0';
-const DB_FILE = path.join(process.env.DATA_DIR || path.join(DIR, 'data'), 'db.json');
+const DATA_DIR = process.env.DATA_DIR || path.join(DIR, 'data');
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const TRUST_PROXY = process.env.TRUST_PROXY === '1'; // Render처럼 프록시 뒤에서 돌 때만 x-forwarded-for를 믿음
 const REGISTER_LIMIT = Number(process.env.REGISTER_LIMIT || 20); // IP 하나당 1시간에 가입 가능한 계정 수
@@ -37,33 +39,27 @@ const STATIC = [
 ];
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon' };
 
-// ---------- 저장소 (JSON 파일) ----------
-// 사용자 ID·학교 이름처럼 밖에서 들어온 문자열을 키로 쓰는 객체는 프로토타입 없는 객체로 둠
-// ('__proto__'·'constructor' 같은 키로 Object.prototype을 건드리지 못하게)
-const dict = (o = {}) => Object.assign(Object.create(null), o);
+// ---------- 저장소 ----------
+// SUPABASE_URL + SUPABASE_SECRET_KEY 가 있으면 Supabase, 없으면 DATA_DIR/db.json (server/store.js)
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
-const EMPTY = () => ({ users: dict(), days: dict(), events: dict(), ranks: dict(), schools: { approved: dict(), requests: dict() } });
-let db = EMPTY();
-if (process.argv.includes('--reset')) {
-  fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
-  fs.writeFileSync(DB_FILE, JSON.stringify(db));
-  console.log('  기록을 모두 지웠어요 (--reset)');
-}
+const dict = (o = {}) => Object.assign(Object.create(null), o);
+let store;
 try {
-  db = { ...db, ...JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) };
-} catch {}
-db.schools ||= {};
-for (const k of ['users', 'days', 'events', 'ranks']) db[k] = dict(db[k]);
-for (const k of Object.keys(db.days)) db.days[k] = dict(db.days[k]);
-db.schools.approved = dict(db.schools.approved);
-db.schools.requests = dict(db.schools.requests);
-let saveTimer = null;
-function save() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
-    fs.writeFileSync(DB_FILE, JSON.stringify(db));
-  }, 500);
+  store = await openStore({ dataDir: DATA_DIR, reset: process.argv.includes('--reset') });
+} catch (e) {
+  console.error('\n  기록 저장소를 열지 못해서 서버를 시작하지 않아요:\n  ' + e.message + '\n');
+  process.exit(1);
+}
+const db = store.db;
+const save = store.save;
+// 로그인 토큰은 해시로만 보관 (DB가 새어 나가도 토큰으로 로그인할 수 없게). 예전 형식(토큰 그대로)은 읽을 때 바꿈
+const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+for (const u of Object.values(db.users)) {
+  if (u.token && !u.tokenHash) {
+    u.tokenHash = hashToken(u.token);
+    delete u.token;
+    save();
+  }
 }
 
 const clean = (s, n = 30) => String(s ?? '').replace(/[<>]/g, '').trim().slice(0, n);
@@ -159,7 +155,7 @@ function body(req) {
 function auth(b) {
   if (!own(db.users, b.userId) || typeof b.token !== 'string') return null;
   const u = db.users[b.userId];
-  const a = Buffer.from(String(u.token)), t = Buffer.from(b.token);
+  const a = Buffer.from(String(u.tokenHash)), t = Buffer.from(hashToken(b.token));
   return a.length === t.length && crypto.timingSafeEqual(a, t) ? u : null;
 }
 
@@ -206,7 +202,7 @@ const routes = {
     if (!school || !nickname) return [400, { error: '학교와 닉네임이 필요해요' }];
     const userId = crypto.randomUUID();
     const token = crypto.randomBytes(18).toString('hex');
-    db.users[userId] = { token, school, dept, nickname, ranking: true, createdAt: Date.now() };
+    db.users[userId] = { tokenHash: hashToken(token), school, dept, nickname, ranking: true, createdAt: Date.now() };
     requestSchool(school, userId);
     save();
     return { userId, token, school, schoolStatus: schoolStatus(school) };
@@ -378,5 +374,6 @@ server.listen(PORT, HOST, () => {
   console.log(`\n  BUILD 대학교 사이트       http://localhost:${PORT}`);
   console.log(`  실시간 전광판           http://localhost:${PORT}/board`);
   console.log(`  학교 등록 요청 관리      http://localhost:${PORT}/admin`);
-  console.log(`  데모 학교 시뮬레이션     ${DEMO ? '켜짐 (끄려면 DEMO=0)' : '꺼짐'}\n`);
+  console.log(`  데모 학교 시뮬레이션     ${DEMO ? '켜짐 (끄려면 DEMO=0)' : '꺼짐'}`);
+  console.log(`  기록 저장소             ${store.name}\n`);
 });

@@ -13,6 +13,7 @@
 BUILD/
 ├─ server/                  사이트 + 대항전 서버 (Node 18+, 설치할 패키지 없음)
 │  ├─ server.js
+│  ├─ store.js              기록 저장 (Supabase 또는 db.json 파일)
 │  └─ public/
 │     ├─ index.html, app/   사이트 (공부하기 · 내 기록 · 대항전 · 캠퍼스 · 설정)
 │     ├─ board.html         발표용 실시간 전광판  (/board)
@@ -20,6 +21,7 @@ BUILD/
 ├─ extension/               확장 프로그램 (선택)
 │  ├─ lib/                  사이트와 함께 쓰는 공용 코드 (학점·리그·학교 목록·대시보드 화면)
 │  └─ site-bridge.js        사이트 ↔ 확장 프로그램 자동 연결
+├─ supabase/schema.sql     Supabase에 만들 표
 └─ render.yaml              Render에 올릴 때 쓰는 설정
 ```
 
@@ -48,8 +50,19 @@ Render 기준 (다른 Node 호스팅도 같은 방식):
 3. 배포가 끝나면 `https://build-univ.onrender.com` 같은 주소가 생겨요. 이 주소가 사이트예요.
 4. 관리 화면: `https://…/admin?key=ADMIN_KEY값` (Render 환경변수에서 확인)
 
+### 기록 저장 (Supabase)
+Render 무료 요금제는 서버가 재시작·재배포되면 파일이 지워지므로, 기록은 Supabase(Postgres)에 저장해요.
+1. Supabase 프로젝트의 SQL Editor에서 `supabase/schema.sql`을 실행해 표 3개를 만들어요. (이미 `cuvic_project`에 만들어 둠)
+2. Supabase › Project Settings › API Keys 에서 **Secret key**(`sb_secret_…`)를 복사해 Render 환경변수 `SUPABASE_SECRET_KEY`에 넣어요. 이 키는 저장소에 올리면 안 돼요.
+3. `SUPABASE_URL`은 `render.yaml`에 들어 있어요. 서버 로그에 `기록 저장소  Supabase (…)`가 보이면 연결된 거예요.
+
+- 서버는 기록을 메모리에 두고 계산하고, 바뀐 행만 1초씩 모아서 Supabase에 저장해요. 재배포로 꺼질 때는 남은 변경을 저장한 뒤 꺼져요.
+- 표는 RLS가 켜져 있고 정책이 없어서, 공개 키로는 읽거나 쓸 수 없어요. 서버만 비밀 키로 접근해요.
+- 로그인 토큰은 해시로만 저장해요.
+- 두 환경변수가 없으면 예전처럼 `server/data/db.json` 파일에 저장해요 (내 PC 실행·테스트).
+- `--reset`으로 Supabase 기록까지 지우려면 `RESET_SUPABASE=1`도 함께 줘야 해요 (실수 방지).
+
 알아둘 점
-- 무료 요금제는 서버가 재시작되면 `db.json`(점수·가입 기록)이 지워져요. 계속 쓰려면 Render 디스크를 붙이고 `DATA_DIR`을 그 경로로 지정하세요.
 - 기록 조작 방지 설정 (환경변수)
   - `REGISTER_LIMIT` (기본 20): IP 하나당 1시간에 만들 수 있는 계정 수. Render에서는 `TRUST_PROXY=1`이어야 실제 접속 IP로 셉니다.
   - `DAY_CAP_HOURS` (기본 16): 1인 하루 순공 상한.
@@ -103,6 +116,7 @@ npm run test:quick               # 브라우저 없이 규칙·서버만 (몇 �
 |---|---|
 | `tests/unit.test.mjs` | 탭 판별 순서(내 목록 → 정정 → 기본 규칙 → 제목), 학점(시간 80 + 집중도 20), 학교 줄임말, 점수 계산 |
 | `tests/server.test.mjs` | 가입·학교 자동 승인, 기록 부풀리기 차단, 잘못된 토큰·지난 날짜 거부, 랭킹에 토큰·방문 기록이 안 나가는지 |
+| `tests/store.test.mjs` | 가짜 Supabase로 서버를 껐다 켜도 기록이 남는지, 토큰 해시 저장, 탈퇴 시 삭제, 바뀐 행만 저장 |
 | `tests/web-timer.test.mjs` | 실제 브라우저에서 가입 → 탭을 보는 동안만 측정, 벗어나면 멈춤, 30초 이탈, 25분 무입력 확인 창, 서버 보고 |
 | `tests/extension.test.mjs` | 실제 크롬에 확장 프로그램을 올려 공부 탭/딴짓 탭 구분, 유튜브 제목 판별, 정정, 30초 이탈, 공부 모드 켜기·끄기 |
 

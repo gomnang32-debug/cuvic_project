@@ -52,8 +52,9 @@ export async function startServer({ demo = false, port, env = {} } = {}) {
     url,
     port,
     dataDir,
+    log: () => log,
     async stop() {
-      proc.kill();
+      proc.kill(); // SIGTERM: 서버는 남은 기록을 저장한 뒤 꺼짐
       await new Promise((r) => proc.once('exit', r));
       fs.rmSync(dataDir, { recursive: true, force: true });
     },
@@ -67,3 +68,64 @@ export async function api(base, p, body) {
 
 /** 서버와 같은 방식(한국 시간)으로 오늘 날짜 키 */
 export const todayKey = (d = new Date()) => dateKey(d);
+
+/**
+ * Supabase REST(PostgREST)를 흉내 내는 가짜 서버 — server/store.js가 쓰는 만큼만:
+ *   GET  /rest/v1/<표>?select=&order=&limit=&offset=
+ *   POST /rest/v1/<표>?on_conflict=a,b   (Prefer: resolution=merge-duplicates)
+ *   DELETE /rest/v1/<표>?col=eq.x | col=in.("a","b") | col=neq.x
+ * 비밀 키(apikey)가 맞지 않으면 401
+ */
+export async function startFakeSupabase({ key = 'sb_secret_test' } = {}) {
+  const http = await import('node:http');
+  const tables = { build_users: new Map(), build_days: new Map(), build_meta: new Map() };
+  const pk = { build_users: ['id'], build_days: ['date', 'user_id'], build_meta: ['key'] };
+  const calls = [];
+  const parseIn = (v) => [...v.slice(4, -1).matchAll(/"((?:[^"\\]|\\.)*)"|([^,]+)/g)].map((m) => (m[1] !== undefined ? m[1].replace(/\\(.)/g, '$1') : m[2]));
+  const match = (row, params) => {
+    for (const [col, cond] of params) {
+      if (['select', 'order', 'limit', 'offset', 'on_conflict'].includes(col)) continue;
+      const v = String(row[col]);
+      if (cond.startsWith('eq.') && v !== cond.slice(3)) return false;
+      if (cond.startsWith('neq.') && v === cond.slice(4)) return false;
+      if (cond.startsWith('in.(') && !parseIn(cond).includes(v)) return false;
+    }
+    return true;
+  };
+  const srv = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      const u = new URL(req.url, 'http://x');
+      const table = u.pathname.replace('/rest/v1/', '');
+      calls.push(`${req.method} ${table}`);
+      if (req.headers.apikey !== key) return res.writeHead(401).end('{"message":"Invalid API key"}');
+      const t = tables[table];
+      if (!t) return res.writeHead(404).end('{}');
+      const params = [...u.searchParams];
+      if (req.method === 'GET') {
+        const cols = (u.searchParams.get('order') || '').split(',');
+        let rows = [...t.values()].filter((r) => match(r, params));
+        rows.sort((a, b) => { for (const c of cols) { if (a[c] < b[c]) return -1; if (a[c] > b[c]) return 1; } return 0; });
+        const off = Number(u.searchParams.get('offset') || 0), lim = Math.min(1000, Number(u.searchParams.get('limit') || 1000));
+        rows = rows.slice(off, off + lim);
+        return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(rows));
+      }
+      if (req.method === 'POST') {
+        for (const row of JSON.parse(body)) {
+          if (table === 'build_days' && !tables.build_users.has(row.user_id)) return res.writeHead(409).end('{"message":"foreign key"}');
+          t.set(pk[table].map((c) => row[c]).join('|'), row);
+        }
+        return res.writeHead(201).end();
+      }
+      if (req.method === 'DELETE') {
+        for (const [k, r] of t) if (match(r, params)) t.delete(k);
+        if (table === 'build_users') for (const [k, r] of tables.build_days) if (!tables.build_users.has(r.user_id)) tables.build_days.delete(k);
+        return res.writeHead(204).end();
+      }
+      res.writeHead(405).end();
+    });
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${srv.address().port}`, key, tables, calls, stop: () => new Promise((r) => srv.close(r)) };
+}
