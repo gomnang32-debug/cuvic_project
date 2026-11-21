@@ -23,6 +23,12 @@ services:
         value: https://obdlpvmhqpcpsfihregx.supabase.co
       - key: SUPABASE_SECRET_KEY
         sync: false          # Supabase › Project Settings › API Keys 의 Secret key를 Render 대시보드에 직접 넣음 (저장소에 올리지 않음)
+      - key: PRIVACY_CONTACT
+        sync: false          # 개인정보 처리방침에 적을 문의처 (이메일 등) — Render 대시보드에서 입력
+      - key: PRIVACY_OWNER
+        sync: false          # 개인정보 보호책임자 이름 (비우면 'BUILD 대학교 운영자')
+      - key: RETENTION_DAYS
+        value: "365"         # 마지막 이용 후 이 기간이 지나면 계정·기록 자동 삭제 (처리방침에 그대로 표시)
       - key: ADMIN_KEY
         generateValue: true  # /admin?key=… 로 학교 등록 요청 관리
       # 기록은 Supabase에 저장되므로 디스크(DATA_DIR)는 필요 없음

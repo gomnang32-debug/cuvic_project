@@ -469,6 +469,10 @@ function viewJoin() {
           <div class="field"><label for="dept">학과 <span class="hint" style="font-weight:400">(선택)</span></label><input class="input" id="dept" list="depts" placeholder="비워 둬도 돼요"><datalist id="depts">${DEPTS.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></div>
         </div>
         <div class="field"><label for="nick">닉네임</label><input class="input" id="nick" maxlength="12" placeholder="랭킹에 보일 이름"><span class="hint">실명 대신 닉네임만 공개돼요.</span></div>
+        <div class="consent">
+          <label><input type="checkbox" id="agree"><span><b>[필수]</b> <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a>을 읽었고, 개인정보 수집·이용과 국외 보관(일본·싱가포르)에 동의해요.</span></label>
+          <label><input type="checkbox" id="age14"><span><b>[필수]</b> 만 14세 이상이에요.</span></label>
+        </div>
         <div class="err" id="err" role="alert"></div>
         <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><button class="btn go" type="submit" id="joinBtn">가입하고 공부 시작</button><button type="button" class="linkbtn" id="loginBtn">이미 계정이 있어요 (로그인 코드)</button></div>
       </form>
@@ -479,6 +483,7 @@ function viewJoin() {
         <div class="how" style="margin-top:8px">확장 프로그램(선택)을 설치하면 다른 탭에서 하는 공부도 자동으로 판별해서 잽니다. 설치돼 있으면 이 사이트와 자동으로 연결돼요.</div>
       </aside>
     </div>
+    <div class="legal-foot"><a href="/privacy">개인정보 처리방침</a> · 각 대학과 관계없는 개인 프로젝트예요.</div>
   </div>`;
   const picker = schoolPicker($('#view'));
   $('#loginBtn').onclick = showLogin;
@@ -489,9 +494,11 @@ function viewJoin() {
     const dept = $('#dept').value.trim();
     if (!school) { picker.focus(); return ($('#err').textContent = "학교를 목록에서 골라 주세요. 없으면 '등록 요청하기'를 눌러요."); }
     if (!nickname) return ($('#err').textContent = '닉네임을 적어 주세요.');
+    if (!$('#agree').checked) return ($('#err').textContent = '개인정보 처리방침에 동의해야 가입할 수 있어요.');
+    if (!$('#age14').checked) return ($('#err').textContent = '만 14세 미만은 가입할 수 없어요.');
     $('#joinBtn').disabled = true;
     try {
-      const r = await api('/api/register', { school, dept, nickname });
+      const r = await api('/api/register', { school, dept, nickname, agree: true, age14: true });
       saveAccount({ userId: r.userId, token: r.token, school: r.school, schoolStatus: r.schoolStatus, dept, nickname, ranking: true });
       await boot();
       start();
@@ -559,7 +566,7 @@ function viewSettings() {
     <section class="card sec">
       <h2>계정</h2>
       <div class="row"><span class="hint" style="font-size:14px">이 브라우저에서만 로그아웃해요. 로그인 코드가 있으면 다시 들어올 수 있어요.</span><button class="btn line" id="logout">로그아웃</button></div>
-      <div class="row"><span class="hint" style="font-size:14px">계정을 지우면 서버의 학점·순공 기록이 모두 지워지고 되돌릴 수 없어요.</span><button class="btn danger" id="del">계정 삭제</button></div>
+      <div class="row"><span class="hint" style="font-size:14px">계정을 지우면 서버의 학점·순공 기록이 모두 지워지고 되돌릴 수 없어요. 마지막으로 쓴 날부터 1년이 지나도 자동으로 지워져요. <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></span><button class="btn danger" id="del">계정 삭제</button></div>
     </section>
   </div>`;
   const picker = schoolPicker($('#view'), account.school);

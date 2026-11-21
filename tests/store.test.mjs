@@ -11,8 +11,8 @@ const me = (srv, u) => api(srv.url, '/api/me', { userId: u.userId, token: u.toke
 
 test('Supabase 저장: 서버를 껐다 켜도 계정·오늘 기록·학교 요청이 그대로 남음', async () => {
   const s1 = await startServer({ env: env() });
-  const u = (await api(s1.url, '/api/register', { school: '충북대', dept: '소프트웨어학부', nickname: '재시작' })).json;
-  const odd = (await api(s1.url, '/api/register', { school: '없는대학교', nickname: '요청자' })).json;
+  const u = (await api(s1.url, '/api/register', { agree: true, age14: true, school: '충북대', dept: '소프트웨어학부', nickname: '재시작' })).json;
+  const odd = (await api(s1.url, '/api/register', { agree: true, age14: true, school: '없는대학교', nickname: '요청자' })).json;
   await api(s1.url, '/api/heartbeat', { userId: u.userId, token: u.token, date: todayKey(), focusSec: 40, combos: 0 });
   const before = (await me(s1, u)).json.days[todayKey()];
   assert.ok(before.focusSec > 0);
@@ -35,7 +35,7 @@ test('Supabase 저장: 서버를 껐다 켜도 계정·오늘 기록·학교 요
 test('Supabase 저장: 토큰은 해시로만 저장되고, 탈퇴하면 그 사람 기록이 지워짐', async () => {
   const s1 = await startServer({ env: env() });
   try {
-    const u = (await api(s1.url, '/api/register', { school: '충북대', nickname: '탈퇴' })).json;
+    const u = (await api(s1.url, '/api/register', { agree: true, age14: true, school: '충북대', nickname: '탈퇴' })).json;
     await api(s1.url, '/api/heartbeat', { userId: u.userId, token: u.token, date: todayKey(), focusSec: 10 });
     await new Promise((r) => setTimeout(r, 1600)); // 저장(1초 모아서) 기다림
     const row = sb.tables.build_users.get(u.userId);
@@ -55,7 +55,7 @@ test('Supabase 저장: 토큰은 해시로만 저장되고, 탈퇴하면 그 사
 test('Supabase 저장: 바뀐 행만 올림 (변화가 없으면 쓰지 않음)', async () => {
   const s1 = await startServer({ env: env() });
   try {
-    const u = (await api(s1.url, '/api/register', { school: '충북대', nickname: '변경분' })).json;
+    const u = (await api(s1.url, '/api/register', { agree: true, age14: true, school: '충북대', nickname: '변경분' })).json;
     await new Promise((r) => setTimeout(r, 1600));
     sb.calls.length = 0;
     await api(s1.url, '/api/heartbeat', { userId: u.userId, token: u.token, date: todayKey(), focusSec: 5 });
@@ -76,6 +76,23 @@ test('파일 저장: Supabase 설정이 없으면 예전처럼 db.json에 저장
   const s = await startServer();
   try {
     assert.match(s.log(), /파일/);
+  } finally {
+    await s.stop();
+  }
+});
+
+test('개인정보: 마지막 이용 후 보관 기간이 지난 계정은 서버가 시작할 때 자동 삭제', async () => {
+  const old = 'old-user-1', fresh = 'fresh-user-1';
+  const ago = (d) => new Date(Date.now() - d * 86400000 + 9 * 3600000).toISOString().slice(0, 10);
+  sb.tables.build_users.set(old, { id: old, data: { tokenHash: 'x', school: '충북대학교', nickname: '오래됨', createdAt: Date.now() - 500 * 86400000, lastDay: ago(400) } });
+  sb.tables.build_users.set(fresh, { id: fresh, data: { tokenHash: 'y', school: '충북대학교', nickname: '최근', createdAt: Date.now() - 500 * 86400000, lastDay: ago(10) } });
+  sb.tables.build_days.set(ago(400) + '|' + old, { date: ago(400), user_id: old, data: { focusSec: 100 } });
+  const s = await startServer({ env: { ...env(), RETENTION_DAYS: '365' } });
+  try {
+    await new Promise((r) => setTimeout(r, 1600));
+    assert.equal(sb.tables.build_users.has(old), false, '1년 넘게 안 쓴 계정이 남음');
+    assert.ok(![...sb.tables.build_days.values()].some((d) => d.user_id === old), '그 계정의 기록이 남음');
+    assert.equal(sb.tables.build_users.has(fresh), true, '최근 쓴 계정까지 지움');
   } finally {
     await s.stop();
   }

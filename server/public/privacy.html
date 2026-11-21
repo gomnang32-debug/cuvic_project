@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script src="/theme.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개인정보 처리방침 — BUILD 대학교</title>
+<link rel="icon" href="/icons/icon32.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/styles/common.css">
+<style>
+  body { background: var(--bg); color: var(--ink); margin: 0; }
+  .doc { max-width: 760px; margin: 0 auto; padding: 40px 20px 80px; line-height: 1.75; font-size: 15px; }
+  .doc header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+  .doc h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .doc .meta { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+  .doc h2 { font-size: 17px; margin: 36px 0 10px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .doc p, .doc li { color: var(--ink2); }
+  .doc ul { padding-left: 20px; margin: 8px 0; }
+  .doc b { color: var(--ink); }
+  .doc .box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 12px 0; }
+  .doc table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 10px 0; background: var(--card); border-radius: 12px; overflow: hidden; }
+  .doc th, .doc td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .doc th { color: var(--ink); background: var(--soft); font-weight: 600; white-space: nowrap; }
+  .doc .scroll { overflow-x: auto; }
+  .doc a { color: inherit; }
+  .doc .back { font-size: 14px; }
+  .doc .kv { display: grid; grid-template-columns: 88px 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
+  .doc .kv dt { color: var(--muted); }
+  .doc .kv dd { margin: 0; color: var(--ink2); }
+</style>
+</head>
+<body>
+<main class="doc">
+  <header><span class="logo"><b>BUILD</b><span>대학교</span></span><a class="back" href="/">← 사이트로</a></header>
+  <h1>개인정보 처리방침</h1>
+  <div class="meta">시행일 {{VERSION}}</div>
+
+  <div class="box">
+    <b>한눈에 보기</b>
+    <ul>
+      <li>실명·이메일·전화번호는 받지 않아요. 학교와 닉네임(학과는 선택)으로 가입해요.</li>
+      <li>서버에는 하루 공부 시간 같은 <b>합계만</b> 저장해요. 어떤 사이트를 봤는지(방문 기록·주소·검색어)는 보내지 않아요.</li>
+      <li>탈퇴하면 바로 지우고, 마지막으로 쓴 날부터 {{RETENTION}}일이 지나면 자동으로 지워요.</li>
+      <li>기록은 일본(도쿄)의 데이터베이스와 싱가포르의 서버에 보관돼요. (6번)</li>
+      <li>만 14세 미만은 가입할 수 없어요.</li>
+    </ul>
+  </div>
+
+  <p>BUILD 대학교(이하 "서비스")는 「개인정보 보호법」에 따라 이용자의 개인정보를 보호하고 관련 문의를 처리하기 위해 다음과 같이 처리방침을 정합니다.</p>
+
+  <h2>1. 처리 목적</h2>
+  <ul>
+    <li>공부 시간(순공)을 기록하고 주간 학점·캠퍼스를 계산해 보여 주기</li>
+    <li>학교 대항전·학과 랭킹·실시간 소식 보여 주기</li>
+    <li>계정 유지와 로그인 확인, 기록 부풀리기 같은 부정 이용 막기</li>
+  </ul>
+
+  <h2>2. 처리하는 개인정보</h2>
+  <div class="scroll"><table>
+    <tr><th>구분</th><th>항목</th></tr>
+    <tr><td>가입할 때 (필수)</td><td>학교, 닉네임</td></tr>
+    <tr><td>가입할 때 (선택)</td><td>학과</td></tr>
+    <tr><td>서비스가 만드는 정보</td><td>사용자 ID, 로그인 확인용 값(원래 값을 알 수 없게 바꾼 해시), 가입 시각, 동의 시각, 마지막 이용일, 랭킹 참여 여부</td></tr>
+    <tr><td>이용하면서 생기는 정보</td><td>날짜별 순공 합계, 시간대(0~23시)별 순공, 자리 비움으로 뺀 시간, 25분 집중 콤보 수, 이탈 횟수, 지금 공부 중인지, 측정 방식(사이트·확장 프로그램)</td></tr>
+    <tr><td>접속할 때 자동으로</td><td>접속 IP 주소 — 같은 곳에서 계정을 한꺼번에 만드는 것을 막는 데만 쓰고, 서버 메모리에 최대 1시간만 두며 저장하지 않아요</td></tr>
+  </table></div>
+  <p><b>처리하지 않는 정보</b>: 실명, 이메일, 전화번호, 방문한 사이트 목록, 페이지 주소·검색어·페이지 내용.</p>
+  <p><b>확장 프로그램(선택 설치)</b>: 공부 탭인지 판별하려고 지금 보고 있는 탭의 주소와 제목을 읽지만, 이 판별은 이용자의 브라우저 안에서만 하고 서버로 보내지 않아요. 설정에서 'AI 판별'을 켜고 본인의 Anthropic API 키를 넣은 경우에만, 유튜브처럼 애매한 사이트의 탭 제목과 도메인이 이용자의 브라우저에서 Anthropic으로 직접 전송돼요(서비스의 서버는 거치지 않음). 메일·드라이브 같은 서비스와 검색 결과 페이지는 보내지 않아요.</p>
+  <p><b>브라우저 저장소</b>: 쿠키는 쓰지 않아요. 계정 키와 공부 기록을 이용자 브라우저의 저장소(localStorage, 확장 프로그램 저장소)에 저장해요. 브라우저 데이터를 지우면 함께 지워져요.</p>
+
+  <h2>3. 다른 이용자에게 공개되는 정보</h2>
+  <p>랭킹에 참여하면 <b>닉네임, 학교, 학과, 오늘 점수, 지금 공부 중인지</b>가 대항전 화면·전광판·실시간 소식에 공개돼요. 설정에서 '랭킹 참여'를 끄면 공개되지 않아요.</p>
+
+  <h2>4. 보유 기간과 파기</h2>
+  <ul>
+    <li><b>탈퇴</b>(설정 › 계정 삭제): 계정, 모든 날짜의 공부 기록, 내 닉네임이 들어간 실시간 소식, 학교 등록 요청 기록을 바로 지워요.</li>
+    <li><b>자동 삭제</b>: 마지막으로 서비스를 쓴 날부터 {{RETENTION}}일이 지나면 계정과 기록을 모두 지워요.</li>
+    <li><b>실시간 소식</b>: {{EVENT_DAYS}}일이 지나면 지워요.</li>
+    <li><b>파기 방법</b>: 데이터베이스에서 해당 기록을 삭제해 다시 읽을 수 없게 해요. 종이로 출력해 보관하는 정보는 없어요.</li>
+  </ul>
+
+  <h2>5. 제3자 제공</h2>
+  <p>이용자의 개인정보를 다른 사람이나 회사에 제공하지 않아요. 법령에 따라 요구되는 경우는 예외예요.</p>
+
+  <h2>6. 처리 위탁과 국외 이전</h2>
+  <p>서비스는 아래 회사에 서버 운영과 데이터 보관을 맡기고 있고, 이 과정에서 개인정보가 국외로 이전돼요. 서비스를 제공하는 데 꼭 필요한 이전이라 「개인정보 보호법」 제28조의8 제1항 제3호에 따라 이 처리방침으로 알려요.</p>
+  <div class="box"><dl class="kv">
+    <dt>받는 곳</dt><dd><b>Supabase Inc.</b> (privacy@supabase.com)</dd>
+    <dt>국가</dt><dd>일본 (도쿄)</dd>
+    <dt>맡기는 일</dt><dd>데이터베이스에 기록 보관</dd>
+    <dt>이전 항목</dt><dd>2번의 항목 (접속 IP 제외)</dd>
+    <dt>시기·방법</dt><dd>이용할 때마다 암호화된 통신(HTTPS)으로 전송</dd>
+    <dt>보유 기간</dt><dd>4번의 기간과 같음 (탈퇴·자동 삭제 때 함께 삭제)</dd>
+  </dl></div>
+  <div class="box"><dl class="kv">
+    <dt>받는 곳</dt><dd><b>Render Services, Inc.</b> (privacy@render.com)</dd>
+    <dt>국가</dt><dd>싱가포르</dd>
+    <dt>맡기는 일</dt><dd>웹 서버 운영</dd>
+    <dt>이전 항목</dt><dd>2번의 항목</dd>
+    <dt>시기·방법</dt><dd>이용할 때마다 암호화된 통신(HTTPS)으로 전송</dd>
+    <dt>보유 기간</dt><dd>서버 메모리에서만 처리하고 따로 보관하지 않음</dd>
+  </dl></div>
+  <p><b>거부하는 방법과 결과</b>: 국외 이전을 원하지 않으면 가입하지 않거나 탈퇴하면 돼요. 이 경우 서비스는 기록을 저장할 수 없어서 이용할 수 없어요.</p>
+
+  <h2>7. 이용자의 권리</h2>
+  <ul>
+    <li><b>열람</b>: '내 기록' 화면에서 저장된 기록을 볼 수 있어요.</li>
+    <li><b>정정</b>: 설정에서 학교·학과·닉네임을 바꿀 수 있어요.</li>
+    <li><b>처리 정지</b>: 설정에서 '랭킹 참여'를 끄면 다른 이용자에게 공개되지 않아요.</li>
+    <li><b>삭제</b>: 설정 › 계정 삭제로 바로 지울 수 있어요.</li>
+    <li>화면에서 할 수 없는 요청은 아래 문의처로 보내 주세요. 지체 없이 처리할게요.</li>
+  </ul>
+
+  <h2>8. 만 14세 미만</h2>
+  <p>만 14세 미만은 가입할 수 없어요. 가입할 때 만 14세 이상인지 확인해요.</p>
+
+  <h2>9. 안전하게 지키는 방법</h2>
+  <ul>
+    <li>모든 통신은 HTTPS로 암호화해요.</li>
+    <li>로그인 확인용 값은 원래 값을 알 수 없는 해시로만 저장해요.</li>
+    <li>데이터베이스는 서버만 비밀 키로 접근할 수 있고, 공개된 키로는 읽거나 쓸 수 없게 막아 두었어요.</li>
+    <li>필요한 최소한의 정보만 받아요.</li>
+  </ul>
+
+  <h2>10. 개인정보 보호책임자와 문의처</h2>
+  <div class="box">
+    <b>개인정보 보호책임자</b>: {{OWNER}}<br>
+    <b>문의처</b>: {{CONTACT}}
+  </div>
+  <p>개인정보 침해에 대한 신고·상담은 아래 기관에도 할 수 있어요.</p>
+  <ul>
+    <li>개인정보침해신고센터: (국번없이) 118, privacy.kisa.or.kr</li>
+    <li>개인정보분쟁조정위원회: 1833-6972, www.kopico.go.kr</li>
+  </ul>
+
+  <h2>11. 처리방침 변경</h2>
+  <p>이 처리방침이 바뀌면 시행일 7일 전부터 사이트에 알려요. 이 처리방침은 {{VERSION}}부터 적용돼요.</p>
+</main>
+</body>
+</html>

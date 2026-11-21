@@ -124,3 +124,12 @@ a:hover { color: var(--navy); }
 }
 select.input option { background: var(--card); color: var(--ink); }
 input[type="date"].input { color-scheme: inherit; }
+
+/*가입 동의 체크 (사이트·확장 프로그램 공용)*/
+.consent { display: grid; gap: 8px; margin: 4px 0 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.consent label { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink2); cursor: pointer; line-height: 1.5; }
+.consent input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--ink); flex: none; cursor: pointer; }
+.consent b { color: var(--ink); font-weight: 600; }
+.consent a { color: var(--ink); }
+.legal-foot { margin-top: 18px; font-size: 12px; color: var(--muted); }
+.legal-foot a { color: inherit; }

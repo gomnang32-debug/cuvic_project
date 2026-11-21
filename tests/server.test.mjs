@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { startServer, api, todayKey } from './helpers.mjs';
 
 let srv;
-before(async () => { srv = await startServer({ demo: false }); });
+before(async () => { srv = await startServer({ demo: false, env: { REGISTER_LIMIT: '1000' } }); });
 after(async () => { await srv?.stop(); });
 
-const join = (school, nickname = '테스터', dept = '소프트웨어학부') => api(srv.url, '/api/register', { school, nickname, dept });
+const join = (school, nickname = '테스터', dept = '소프트웨어학부') => api(srv.url, '/api/register', { agree: true, age14: true, school, nickname, dept });
 const beat = (u, extra) => api(srv.url, '/api/heartbeat', { userId: u.userId, token: u.token, date: todayKey(), combos: 0, distractions: 0, studying: true, ...extra });
 
 test('FR1 가입: 줄임말로 가입해도 공식 학교 이름으로 저장', async () => {
@@ -109,7 +109,7 @@ test('기록 조작 방지: 짧은 간격으로 여러 번 보내도 여유 시�
 test('KST 기준: 서버가 UTC로 돌아도 한국 날짜로 보낸 기록을 받음', async () => {
   const utc = await startServer({ env: { TZ: 'UTC' } });
   try {
-    const u = (await api(utc.url, '/api/register', { school: '충북대', nickname: 'utc' })).json;
+    const u = (await api(utc.url, '/api/register', { agree: true, age14: true, school: '충북대', nickname: 'utc' })).json;
     const r = await api(utc.url, '/api/heartbeat', { userId: u.userId, token: u.token, date: todayKey(), focusSec: 30 });
     assert.equal(r.status, 200);
     assert.equal(r.json.ignored, undefined);
@@ -121,7 +121,7 @@ test('KST 기준: 서버가 UTC로 돌아도 한국 날짜로 보낸 기록을 �
 test('가입 횟수 제한: 한 IP에서 1시간에 정해진 수 이상은 가입 불가', async () => {
   const lim = await startServer({ env: { REGISTER_LIMIT: '2' } });
   try {
-    const go = () => api(lim.url, '/api/register', { school: '충북대', nickname: 'x' });
+    const go = () => api(lim.url, '/api/register', { agree: true, age14: true, school: '충북대', nickname: 'x' });
     assert.equal((await go()).status, 200);
     assert.equal((await go()).status, 200);
     assert.equal((await go()).status, 429);
@@ -157,7 +157,7 @@ test('자리 비움: 뺀 시간을 부풀려도 측정 총시간 상한은 그�
 test('가입 횟수 제한: x-forwarded-for 앞부분을 바꿔도 프록시가 붙인 실제 IP로 셈', async () => {
   const lim = await startServer({ env: { TRUST_PROXY: '1', REGISTER_LIMIT: '2' } });
   try {
-    const go = (xff) => fetch(lim.url + '/api/register', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': xff }, body: JSON.stringify({ school: '충북대', nickname: 'x' }) }).then((r) => r.status);
+    const go = (xff) => fetch(lim.url + '/api/register', { agree: true, age14: true, method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': xff }, body: JSON.stringify({ agree: true, age14: true, school: '충북대', nickname: 'x' }) }).then((r) => r.status);
     const codes = [];
     for (let i = 1; i <= 4; i++) codes.push(await go(`10.0.0.${i}, 1.2.3.4`)); // 실제 IP는 마지막 1.2.3.4
     assert.deepEqual(codes, [200, 200, 429, 429]);
@@ -170,7 +170,7 @@ test('가입 횟수 제한: x-forwarded-for 앞부분을 바꿔도 프록시가 
 test('하루 상한: 1인 하루 순공은 DAY_CAP_HOURS를 넘지 않음', async () => {
   const cap = await startServer({ env: { DAY_CAP_HOURS: '0.01' } }); // 36초
   try {
-    const u = (await api(cap.url, '/api/register', { school: '충북대', nickname: 'cap' })).json;
+    const u = (await api(cap.url, '/api/register', { agree: true, age14: true, school: '충북대', nickname: 'cap' })).json;
     await api(cap.url, '/api/heartbeat', { userId: u.userId, token: u.token, date: todayKey(), focusSec: 80 });
     const d = (await api(cap.url, '/api/me', { userId: u.userId, token: u.token })).json.days[todayKey()];
     assert.ok(d.focusSec <= 36, `상한을 넘음: ${d.focusSec}초`);
@@ -182,7 +182,7 @@ test('하루 상한: 1인 하루 순공은 DAY_CAP_HOURS를 넘지 않음', asyn
 test('신규 계정: MIN_ACCOUNT_AGE_HOURS 동안은 순위 목록에만 보이고 학교 총점에는 안 들어감', async () => {
   const s2 = await startServer({ env: { MIN_ACCOUNT_AGE_HOURS: '1' } });
   try {
-    const u = (await api(s2.url, '/api/register', { school: '충북대', nickname: '새계정' })).json;
+    const u = (await api(s2.url, '/api/register', { agree: true, age14: true, school: '충북대', nickname: '새계정' })).json;
     await api(s2.url, '/api/heartbeat', { userId: u.userId, token: u.token, date: todayKey(), focusSec: 60 });
     const lg = (await api(s2.url, '/api/league?userId=' + u.userId)).json;
     const me = lg.schools.find((x) => x.name === '충북대학교');
@@ -203,4 +203,37 @@ test('출처별 기록: 사이트에서 뺀 시간이 확장 프로그램이 잰
   await beat(u, { via: 'web', focusSec: 60, awaySec: 30 });
   const d2 = (await api(srv.url, '/api/me', { userId: u.userId, token: u.token })).json.days[todayKey()];
   assert.ok(d2.focusSec <= 60 + 2, `두 출처가 더해짐: ${d2.focusSec}초`);
+});
+
+test('개인정보: 처리방침 동의·만 14세 확인 없이는 가입 불가', async () => {
+  const base = { school: '충북대', nickname: '동의' };
+  assert.equal((await api(srv.url, '/api/register', base)).status, 400);
+  assert.equal((await api(srv.url, '/api/register', { ...base, agree: true })).status, 400);
+  assert.equal((await api(srv.url, '/api/register', { ...base, age14: true })).status, 400);
+  assert.equal((await api(srv.url, '/api/register', { ...base, agree: 'true', age14: 1 })).status, 400);
+  assert.equal((await api(srv.url, '/api/register', { ...base, agree: true, age14: true })).status, 200);
+});
+
+test('개인정보: 탈퇴하면 내 닉네임이 든 실시간 소식과 학교 등록 요청 기록도 지워짐', async () => {
+  const u = (await join('없는탈퇴대학교', '소식주인')).json;
+  await beat(u, { focusSec: 10, studying: true }); // '공부 모드를 켰어요' 소식
+  let lg = (await api(srv.url, '/api/league')).json;
+  assert.ok(JSON.stringify(lg).includes('소식주인'), '소식이 안 생김');
+  assert.ok(!JSON.stringify(lg).includes(u.userId), '소식에 사용자 ID가 나감');
+  assert.equal((await api(srv.url, '/api/delete', { userId: u.userId, token: u.token })).status, 200);
+  lg = (await api(srv.url, '/api/league')).json;
+  assert.ok(!JSON.stringify(lg).includes('소식주인'), '탈퇴했는데 닉네임이 든 소식이 남음');
+  const rq = (await api(srv.url, '/api/admin/requests')).json.requests.find((r) => r.name === '없는탈퇴대학교');
+  assert.equal(rq?.count || 0, 0, '학교 등록 요청자 목록에 남음');
+});
+
+test('개인정보: 처리방침 페이지에 보관 기간·국외 이전·문의처가 들어감', async () => {
+  const s2 = await startServer({ env: { PRIVACY_CONTACT: 'build@example.com', RETENTION_DAYS: '365' } });
+  try {
+    const html = await (await fetch(s2.url + '/privacy')).text();
+    for (const w of ['build@example.com', '365일', 'Supabase Inc.', 'Render Services, Inc.', '일본', '싱가포르', '만 14세 미만', '거부하는 방법']) assert.ok(html.includes(w), w);
+    assert.ok(!html.includes('{{'), '채우지 않은 자리가 남음');
+  } finally {
+    await s2.stop();
+  }
 });

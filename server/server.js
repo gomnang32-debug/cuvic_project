@@ -29,6 +29,12 @@ const DAY_CAP = Number(process.env.DAY_CAP_HOURS || 16) * 3600; // 1인 하루 �
 // 가입 후 이 시간이 지난 계정만 학교 총점에 더함 (0이면 바로 반영). 계정을 잔뜩 만들어 학교 점수를 올리는 것을 막음.
 // 대회 시연처럼 가입하자마자 학교 점수에 들어가야 할 때는 0으로 두고, 실제 운영 때 24 정도로 켬
 const MIN_ACCOUNT_AGE = Number(process.env.MIN_ACCOUNT_AGE_HOURS || 0) * 3600 * 1000;
+//개인정보 보관
+const RETENTION_DAYS = Number(process.env.RETENTION_DAYS || 365);           //마지막 이용 후 이 기간이 지나면 계정·기록 자동 삭제
+const EVENT_DAYS = 7;                                                       //실시간 소식(닉네임이 들어감) 보관 일수
+const POLICY_VERSION = '2026-11-21';                                        //개인정보 처리방침 시행일 (바꾸면 privacy.html도 같이)
+const PRIVACY_CONTACT = process.env.PRIVACY_CONTACT || '';                  //처리방침에 적을 문의처 (이메일 등)
+const PRIVACY_OWNER = process.env.PRIVACY_OWNER || 'BUILD 대학교 운영자';    //개인정보 보호책임자 이름
 const ROOT = path.join(DIR, '..');
 const STATIC = [
   // [URL 접두어, 실제 폴더]  — 사이트는 확장 프로그램과 같은 라이브러리·스타일을 그대로 씀
@@ -106,8 +112,9 @@ function realUsers(date, now) {
     });
 }
 
-function pushEvent(date, school, text) {
-  (db.events[date] ||= []).unshift({ t: Date.now(), school, text });
+//uid: 그 사람이 탈퇴하면 소식도 함께 지우려고 남김 (화면에는 보내지 않음)
+function pushEvent(date, school, text, uid) {
+  (db.events[date] ||= []).unshift({ t: Date.now(), school, text, ...(uid ? { uid } : {}) });
   db.events[date].length = Math.min(db.events[date].length, 50);
 }
 
@@ -116,7 +123,7 @@ function league(date, q = {}) {
   const u = own(db.users, q.userId) ? db.users[q.userId] : null;
   const school = u ? u.school : q.school && canonicalSchool(q.school);
   const status = school ? schoolStatus(school) : null;
-  const lg = buildLeague({ date, now, demo: DEMO, real: realUsers(date, now), school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: db.events[date] || [] });
+  const lg = buildLeague({ date, now, demo: DEMO, real: realUsers(date, now), school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: (db.events[date] || []).map(({ uid, ...e }) => e) }); //소식 주인 ID는 화면에 보내지 않음
   return { ...lg, me: school ? { school, schoolStatus: status } : null };
 }
 
@@ -156,7 +163,33 @@ function auth(b) {
   if (!own(db.users, b.userId) || typeof b.token !== 'string') return null;
   const u = db.users[b.userId];
   const a = Buffer.from(String(u.tokenHash)), t = Buffer.from(hashToken(b.token));
-  return a.length === t.length && crypto.timingSafeEqual(a, t) ? u : null;
+  if (a.length !== t.length || !crypto.timingSafeEqual(a, t)) return null;
+  const today = dateKey();
+  if (u.lastDay !== today) { u.lastDay = today; save(); }   //마지막 이용일 (하루 한 번만 기록, 자동 삭제 기준)
+  return u;
+}
+
+//계정과 그 사람의 기록을 모두 지움 (탈퇴·자동 삭제 공용)
+function removeUser(id) {
+  delete db.users[id];
+  for (const d of Object.values(db.days)) delete d[id];                     //하루 기록
+  for (const [date, ev] of Object.entries(db.events)) db.events[date] = ev.filter((e) => e.uid !== id); //닉네임이 든 소식
+  for (const rq of Object.values(db.schools.requests)) rq.users = rq.users.filter((x) => x !== id);     //학교 등록 요청자 목록
+}
+
+//보관 기간이 지난 것 정리: 마지막 이용 후 RETENTION_DAYS 지난 계정, EVENT_DAYS 지난 소식
+function sweep(now = Date.now()) {
+  const cutoff = dateKey(now - RETENTION_DAYS * 86400000);
+  let n = 0;
+  for (const [id, u] of Object.entries(db.users)) {
+    const last = u.lastDay || dateKey(u.createdAt || 0);
+    if (last < cutoff) { removeUser(id); n++; }
+  }
+  const evCut = dateKey(now - EVENT_DAYS * 86400000);
+  for (const date of Object.keys(db.events)) if (date < evCut) delete db.events[date];
+  for (const date of Object.keys(db.days)) if (!Object.keys(db.days[date]).length) delete db.days[date];
+  if (n) console.log(`  보관 기간(${RETENTION_DAYS}일)이 지난 계정 ${n}개를 지웠어요`);
+  save();
 }
 
 // ---------- 가입 횟수 제한 (계정을 잔뜩 만들어 학교 점수를 올리는 것 방지) ----------
@@ -197,12 +230,13 @@ const routes = {
   'GET /api/schools': () => ({ schools: SCHOOLS, depts: DEPTS }),
 
   'POST /api/register': (b, _q, req) => {
-    if (!joinAllowed(clientIp(req))) return [429, { error: '가입 요청이 너무 많아요. 잠시 뒤에 다시 해 주세요' }];
     const school = canonicalSchool(b.school), dept = clean(b.dept), nickname = clean(b.nickname, 12);
     if (!school || !nickname) return [400, { error: '학교와 닉네임이 필요해요' }];
+    if (b.agree !== true || b.age14 !== true) return [400, { error: 'consent', message: '개인정보 처리방침 동의와 만 14세 이상 확인이 필요해요' }];
+    if (!joinAllowed(clientIp(req))) return [429, { error: '가입 요청이 너무 많아요. 잠시 뒤에 다시 해 주세요' }]; //형식이 맞는 요청만 횟수에 셈
     const userId = crypto.randomUUID();
     const token = crypto.randomBytes(18).toString('hex');
-    db.users[userId] = { tokenHash: hashToken(token), school, dept, nickname, ranking: true, createdAt: Date.now() };
+    db.users[userId] = { tokenHash: hashToken(token), school, dept, nickname, ranking: true, createdAt: Date.now(), lastDay: dateKey(), consent: { policy: POLICY_VERSION, age14: true, at: Date.now() } };
     requestSchool(school, userId);
     save();
     return { userId, token, school, schoolStatus: schoolStatus(school) };
@@ -222,8 +256,7 @@ const routes = {
 
   'POST /api/delete': (b) => {
     if (!auth(b)) return [401, { error: 'auth' }];
-    delete db.users[b.userId];
-    for (const d of Object.values(db.days)) delete d[b.userId];
+    removeUser(b.userId);
     save();
     return { ok: true };
   },
@@ -266,8 +299,8 @@ const routes = {
     const combos = Math.min(Math.floor(focusSec / 1500), Math.max(prev.combos, num(b.combos)));
     // 소식은 오늘 최고 콤보 수를 넘을 때만 (자리 비움으로 줄었다가 다시 채운 콤보는 다시 알리지 않음)
     const topCombos = Math.max(prev.topCombos ?? prev.combos, combos);
-    if (combos > (prev.topCombos ?? prev.combos)) pushEvent(date, u.school, `${u.nickname}님이 25분 집중 콤보 달성 · +${(combos - (prev.topCombos ?? prev.combos)) * 5}점`);
-    if (b.studying && !prev.studying) pushEvent(date, u.school, `${u.nickname}님이 공부 모드를 켰어요`);
+    if (combos > (prev.topCombos ?? prev.combos)) pushEvent(date, u.school, `${u.nickname}님이 25분 집중 콤보 달성 · +${(combos - (prev.topCombos ?? prev.combos)) * 5}점`, b.userId);
+    if (b.studying && !prev.studying) pushEvent(date, u.school, `${u.nickname}님이 공부 모드를 켰어요`, b.userId);
     // 시간대별 순공 (0~23시, 초). 합이 순공보다 크면 비율로 줄임
     let hours = Array.isArray(b.hours) && b.hours.length === 24 ? b.hours.map((x) => Math.max(0, Number(x) || 0)) : prev.hours;
     if (hours) {
@@ -349,6 +382,18 @@ const server = http.createServer(async (req, res) => {
     return res.end(fs.readFileSync(path.join(DIR, 'public', 'admin.html')));
   }
   // 실시간 전광판 (발표 화면용)
+  //개인정보 처리방침
+  if (req.method === 'GET' && url.pathname === '/privacy') {
+    const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const html = fs.readFileSync(path.join(DIR, 'public', 'privacy.html'), 'utf8')
+      .replaceAll('{{CONTACT}}', PRIVACY_CONTACT ? esc(PRIVACY_CONTACT) : '(운영자가 아직 문의처를 등록하지 않았어요)')
+      .replaceAll('{{OWNER}}', esc(PRIVACY_OWNER))
+      .replaceAll('{{RETENTION}}', String(RETENTION_DAYS))
+      .replaceAll('{{EVENT_DAYS}}', String(EVENT_DAYS))
+      .replaceAll('{{VERSION}}', POLICY_VERSION);
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+    return res.end(html);
+  }
   if (req.method === 'GET' && url.pathname === '/board') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(DIR, 'public', 'board.html')));
@@ -369,6 +414,9 @@ const server = http.createServer(async (req, res) => {
   }
   sendJSON(res, 404, { error: 'not found' });
 });
+
+sweep();
+setInterval(sweep, 6 * 3600 * 1000).unref();                                //6시간마다 보관 기간 정리
 
 server.listen(PORT, HOST, () => {
   console.log(`\n  BUILD 대학교 사이트       http://localhost:${PORT}`);

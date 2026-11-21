@@ -28,6 +28,8 @@ async function openAndJoin(nick) {
   await page.fill('#school', '충북대');
   await page.press('#school', 'Tab'); // 칸을 벗어나면 공식 이름으로 바뀜
   await page.fill('#nick', nick);
+  await page.check('#agree');
+  await page.check('#age14');
   await page.click('#joinBtn');
   await page.waitForFunction(() => document.querySelector('#go')?.textContent === '공부 멈추기');
   return page;
@@ -137,5 +139,22 @@ test('FR4 웹 타이머: 자리 확인 창에 늦게 답해도 탭 이탈로 세
   await page.click('#chkYes');
   await page.clock.runFor(3_000);
   assert.equal((await todayOf(page)).distractions, 0, '자리 확인 시간이 이탈 1회로 기록됨');
+  await page.close();
+});
+
+test('가입: 개인정보 처리방침 동의·만 14세 확인 없이는 가입되지 않음', async () => {
+  const page = await browser.newPage();
+  await page.goto(srv.url + '/');
+  await page.fill('#school', '충북대');
+  await page.press('#school', 'Tab');
+  await page.fill('#nick', '동의안함');
+  await page.click('#joinBtn');
+  await page.waitForTimeout(300);
+  assert.match(await page.textContent('#err'), /처리방침/);
+  await page.check('#agree');
+  await page.click('#joinBtn');
+  await page.waitForTimeout(300);
+  assert.match(await page.textContent('#err'), /14세/);
+  assert.equal(await page.evaluate(() => localStorage.getItem('build-account')), null);
   await page.close();
 });
