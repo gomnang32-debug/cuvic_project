@@ -190,7 +190,7 @@ function undoSinceLastInput() {
   timer.recent = [];
   timer.comboSec = 0;
   saveDays();
-  if (back >= 60) toast(`자리에 없던 ${dur(back)}은 순공에서 뺐어요`, 4000);
+  if (back >= 60) toast(`자리에 없던 ${dur(back)}은 공부 시간에서 뺐어요`, 4000);
 }
 
 const markInput = () => { timer.lastInput = Date.now(); };
@@ -337,7 +337,7 @@ function viewStudy() {
   <div class="study">
     <div class="card timer-card" id="tcard">
       <div class="chip-state" id="chip"></div>
-      <div class="lbl">오늘 순공 시간</div>
+      <div class="lbl">오늘 공부 시간</div>
       <div class="big-timer" id="bigT">00:00<small>:00</small></div>
       <div class="prog"><div class="t"><span>하루 목표 ${dur(settings.goalMin * 60)}</span><span id="goalTxt"></span></div><div class="b"><i id="goalBar"></i></div></div>
       <div class="prog combo"><div class="t"><span>25분 집중 콤보 · 학교 점수 +5</span><span id="comboTxt"></span></div><div class="b"><i id="comboBar"></i></div></div>
@@ -395,7 +395,7 @@ function updateStudy(force) {
   const me = lg.find((s) => s.me);
   const rival = me && me.rank > 1 ? lg[me.rank - 2] : null;
   $('#rankCard').innerHTML = !account
-    ? `<div class="lbl">학교 대항전</div><div style="font-size:20px;font-weight:700;margin:6px 0">게스트는 구경만 해요</div><div class="sub">${lg[0] ? `지금 1위 ${esc(lg[0].name)} · ` : ''}가입하면 내 순공이 우리 학교 점수가 돼요 →</div>`
+    ? `<div class="lbl">학교 대항전</div><div style="font-size:20px;font-weight:700;margin:6px 0">게스트는 구경만 해요</div><div class="sub">${lg[0] ? `지금 1위 ${esc(lg[0].name)} · ` : ''}가입하면 내 공부 시간이 우리 학교 점수가 돼요 →</div>`
     : account.schoolStatus && account.schoolStatus !== 'ok'
     ? `<div class="lbl">우리 학교 오늘</div><div style="font-size:22px;font-weight:700;margin:6px 0">등록 대기</div><div class="sub">${esc(account.school)} · 승인되면 대항전 점수에 더해져요</div>`
     : me ? `<div class="lbl">우리 학교 오늘 · ${esc(me.name)}</div><div style="display:flex;align-items:baseline;gap:10px;margin:6px 0"><span class="r">${me.rank}위</span><span class="mono" style="font-weight:700;font-size:18px">${fmtNum(me.score)}점</span></div><div class="sub">${rival ? `위 ${esc(rival.name)}까지 ${fmtNum(rival.score - me.score)}점 · 대항전 보기 →` : '오늘 1위! 대항전 보기 →'}</div>`
@@ -627,7 +627,7 @@ function viewSettings() {
         <div class="field"><label for="nick">닉네임</label><input class="input" id="nick" maxlength="12" value="${esc(account.nickname)}"></div>
       </div>
       <button class="btn line" id="saveP">소속 저장</button>
-      <div class="row"><div><b>랭킹 참여</b><span class="hint">끄면 내 순공이 학교 점수에 더해지지 않아요.</span></div><button class="switch" id="rankSw" role="switch" aria-checked="${account.ranking !== false}" aria-label="랭킹 참여"></button></div>
+      <div class="row"><div><b>랭킹 참여</b><span class="hint">끄면 내 공부 시간이 학교 점수에 더해지지 않아요.</span></div><button class="switch" id="rankSw" role="switch" aria-checked="${account.ranking !== false}" aria-label="랭킹 참여"></button></div>
     </section>` : ''}
     <section class="card sec">
       <h2>공부</h2>
@@ -655,7 +655,7 @@ function viewSettings() {
     <section class="card sec">
       <h2>계정</h2>
       <div class="row"><span class="hint" style="font-size:14px">로그아웃해도 기록은 서버에 남아요. 이름과 비밀번호로 다시 로그인하면 이어져요.</span><button class="btn line" id="logout">로그아웃</button></div>
-      <div class="row"><span class="hint" style="font-size:14px">계정을 지우면 서버의 학점·순공 기록이 모두 지워지고 되돌릴 수 없어요. 마지막으로 쓴 날부터 1년이 지나도 자동으로 지워져요. <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></span><button class="btn danger" id="del">계정 삭제</button></div>
+      <div class="row"><span class="hint" style="font-size:14px">계정을 지우면 서버의 학점·공부 기록이 모두 지워지고 되돌릴 수 없어요. 마지막으로 쓴 날부터 1년이 지나도 자동으로 지워져요. <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></span><button class="btn danger" id="del">계정 삭제</button></div>
     </section>` : ''}
   </div>`;
   $('#goalMin').onchange = (e) => { settings.goalMin = +e.target.value; saveSettings(); };

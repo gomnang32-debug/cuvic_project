@@ -131,7 +131,7 @@ function checkAlerts(now, s) {
   if (n.goal && !d.goalNotified && d.focusSec >= goalSec) {
     d.goalNotified = true;
     const w = weekReport(ST.days);
-    notify('goal', `오늘 목표 ${dur(goalSec)}을 채웠어요`, `순공 ${dur(d.focusSec)}. 이번 주 예상 학점은 ${w.grade}예요.`, [{ title: '오늘 기록 보기' }]);
+    notify('goal', `오늘 목표 ${dur(goalSec)}을 채웠어요`, `공부 ${dur(d.focusSec)}. 이번 주 예상 학점은 ${w.grade}예요.`, [{ title: '오늘 기록 보기' }]);
   }
 }
 
@@ -246,7 +246,7 @@ function updateBadge() {
   chrome.action.setBadgeText({ text: s === 'off' ? '' : clock(sec).replace(/^0/, '') });
   chrome.action.setBadgeBackgroundColor({ color });
   chrome.action.setBadgeTextColor?.({ color: '#FFFFFF' });
-  chrome.action.setTitle({ title: s === 'off' ? 'BUILD 대학교 · 공부 모드 꺼짐' : `BUILD 대학교 · 오늘 순공 ${dur(sec)}` });
+  chrome.action.setTitle({ title: s === 'off' ? 'BUILD 대학교 · 공부 모드 꺼짐' : `BUILD 대학교 · 오늘 공부 시간 ${dur(sec)}` });
 }
 
 // ---------- 랭킹 동기화 ----------

@@ -33,13 +33,13 @@ function verdictOf(s) {
   if (corrected) return { text: `정정됨 · 이 탭은 ${t.kind === 'study' ? '공부' : '딴짓'}로 기억할게요`, c: 'var(--ink)', b: 'var(--yellow-soft)', fix: '정정 취소', undo: true };
   switch (t.kind) {
     case 'study':
-      return { text: '공부로 판별 · 순공 시간에 더하는 중', c: 'var(--blue)', b: 'var(--blue-soft)', fix: '이건 공부 아니야', as: 'distract' };
+      return { text: '공부로 판별 · 공부 시간에 더하는 중', c: 'var(--blue)', b: 'var(--blue-soft)', fix: '이건 공부 아니야', as: 'distract' };
     case 'pending':
       return t.source === 'AI 판별 중'
         ? { text: '확인 중 · 공부로 나오면 지금부터 소급해 더해요', c: 'var(--ink2)', b: 'var(--soft)', fix: '이건 공부야', as: 'study' }
         : { text: `판별 보류 · 공부라면 눌러 주세요${s.pendingSec >= 60 ? `. 기다린 ${dur(s.pendingSec)}도 더해요` : ''}`, c: 'var(--ink2)', b: 'var(--soft)', fix: '이건 공부야', as: 'study', fix2: '딴짓 맞아', as2: 'distract' };
     case 'distract':
-      return { text: '공부 아님 · 순공 시간이 멈춰 있어요', c: 'var(--orange)', b: 'var(--orange-soft)', fix: '이것도 공부예요', as: 'study', back: s.canGoBack };
+      return { text: '공부 아님 · 공부 시간이 멈춰 있어요', c: 'var(--orange)', b: 'var(--orange-soft)', fix: '이것도 공부예요', as: 'study', back: s.canGoBack };
     default:
       return t.domain
         ? { text: '처음 보는 사이트 · 측정을 멈췄어요', c: 'var(--ink2)', b: 'var(--soft)', fix: '이건 공부야', as: 'study', fix2: '딴짓이야', as2: 'distract' }
@@ -62,7 +62,7 @@ function render() {
     $('#main').innerHTML = `
       <div class="welcome">
         <h1>공부한 시간이<br>학점이 되는 곳</h1>
-        <p class="sub" style="font-size:14px;margin:0">학교와 학과만 알려주면 바로 시작해요. 우리 학교 순공 시간으로 다른 학교와 겨뤄요.</p>
+        <p class="sub" style="font-size:14px;margin:0">학교와 학과만 알려주면 바로 시작해요. 우리 학교 공부 시간으로 다른 학교와 겨뤄요.</p>
         <button class="btn" id="start">시작하기</button>
       </div>`;
     $('#start').onclick = () => open('onboarding.html');
@@ -86,7 +86,7 @@ function render() {
         <div class="state" style="color:${band.color}"><span class="dot ${s.state === 'study' ? 'live' : ''}" style="background:${band.color};color:${band.color}"></span><span>${band.label}</span></div>
         <button class="mode" id="modeSw" role="switch" aria-checked="${on}"><span>공부 모드</span><span class="switch" aria-checked="${on}" tabindex="-1"></span></button>
       </div>
-      <div class="lbl">오늘 순공 시간</div>
+      <div class="lbl">오늘 공부 시간</div>
       <div class="timer" id="timer"></div>
       <div class="sub">${left > 0 ? `하루 목표 ${dur(goal)}까지 ${dur(left)} 남았어요` : `오늘 목표 ${dur(goal)} 달성! 지금부터는 보너스예요`}</div>
       ${on ? `<div class="combo" title="25분 연속 공부마다 학교 점수 +5"><div class="bar"><i id="comboBar"></i></div><span id="comboTxt"></span></div>` : ''}

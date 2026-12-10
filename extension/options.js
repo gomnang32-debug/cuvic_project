@@ -161,7 +161,7 @@ $('#seed').onclick = () => {
   toast('지난 8주 기록을 채웠어요');
 };
 $('#wipe').onclick = () => {
-  if (!confirm('순공·학점 기록을 모두 지울까요?')) return;
+  if (!confirm('공부·학점 기록을 모두 지울까요?')) return;
   set({ days: {}, aiCache: {}, corrections: {}, overrides: {} });
   toast('기록을 초기화했어요');
 };

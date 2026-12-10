@@ -80,7 +80,7 @@
       <section class="card sec" id="alerts">
         <h2>알림</h2>
         <div class="row"><div><b>딴짓 알림</b><span class="hint">공부 탭에서 2분 넘게 벗어나면 알려요. 같은 알림은 10분에 한 번까지.</span></div><button class="switch" data-n="distract" role="switch" aria-label="딴짓 알림"></button></div>
-        <div class="row"><div><b>하루 목표 달성</b><span class="hint">오늘 순공 시간이 목표를 넘으면 알려요.</span></div><button class="switch" data-n="goal" role="switch" aria-label="하루 목표 달성 알림"></button></div>
+        <div class="row"><div><b>하루 목표 달성</b><span class="hint">오늘 공부 시간이 목표를 넘으면 알려요.</span></div><button class="switch" data-n="goal" role="switch" aria-label="하루 목표 달성 알림"></button></div>
         <div class="row"><div><b>학교 순위 상승</b><span class="hint">우리 학교 오늘 순위가 오르면 알려요.</span></div><button class="switch" data-n="rank" role="switch" aria-label="학교 순위 상승 알림"></button></div>
       </section>
 
@@ -107,14 +107,14 @@
         <div class="row" style="align-items:flex-start"><div style="flex:1"><b>대항전 서버</b><span class="hint">같은 서버에 연결한 사람끼리 학교 점수를 겨뤄요. 서버가 꺼져 있으면 이 브라우저 안에서 오프라인 리그로 보여줘요.</span>
           <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap"><input class="input" id="serverUrl" style="flex:1;min-width:220px"><button class="btn line" id="check">연결 확인</button><span id="srvStatus" class="hint"></span></div></div></div>
         <div class="row"><div><b>데모 학교 섞기</b><span class="hint">아직 사용자가 적을 때, 다른 학교 학생들의 공부를 시간대별로 시뮬레이션해서 리그를 채워요. (오프라인 리그 기준 · 서버는 DEMO 설정을 따름)</span></div><button class="switch" id="demoLeague" role="switch" aria-label="데모 학교 섞기"></button></div>
-        <div class="row"><span class="hint" style="font-size:14px;color:var(--ink2)">계정을 지우면 서버의 학점·순공 기록이 모두 지워지고 되돌릴 수 없어요.</span><button class="btn danger" id="del">계정 삭제</button></div>
+        <div class="row"><span class="hint" style="font-size:14px;color:var(--ink2)">계정을 지우면 서버의 학점·공부 기록이 모두 지워지고 되돌릴 수 없어요.</span><button class="btn danger" id="del">계정 삭제</button></div>
       </section>
 
       <section class="card sec" id="demo">
         <h2>발표·테스트</h2>
         <p class="desc">심사 시연용이에요. 실제 기록과 섞이니 시연이 끝나면 초기화하세요.</p>
         <div class="row"><div><b>지난 8주 기록 채우기</b><span class="hint">확정 학점·캠퍼스 층·요일별 그래프가 보이도록 예시 기록을 넣어요. (오늘 기록은 건드리지 않아요)</span></div><button class="btn line" id="seed">채우기</button></div>
-        <div class="row"><div><b>측정 기록 초기화</b><span class="hint">순공·학점 기록만 지우고 소속과 설정은 남겨요.</span></div><button class="btn danger" id="wipe">초기화</button></div>
+        <div class="row"><div><b>측정 기록 초기화</b><span class="hint">공부·학점 기록만 지우고 소속과 설정은 남겨요.</span></div><button class="btn danger" id="wipe">초기화</button></div>
       </section>
     </main>
   </div>
