@@ -16,7 +16,7 @@ BUILD/
 │  ├─ store.js              기록 저장 (Supabase 또는 db.json 파일)
 │  └─ public/
 │     ├─ index.html, app/   사이트 (공부하기 · 내 기록 · 대항전 · 캠퍼스 · 설정)
-│     └─ admin.html         학교 등록 요청 관리   (/admin)
+│     └─ admin.html         관리자 페이지        (/admin)
 ├─ extension/               확장 프로그램 (선택)
 │  ├─ lib/                  사이트와 함께 쓰는 공용 코드 (학점·리그·학교 목록·대시보드 화면)
 │  └─ site-bridge.js        사이트 ↔ 확장 프로그램 자동 연결
@@ -30,7 +30,7 @@ node server/server.js
 ```
 
 - 사이트: **http://localhost:8787**  → 학교·닉네임으로 가입하면 바로 공부 타이머가 시작돼요.
-- 학교 등록 요청 관리: http://localhost:8787/admin (서버 PC에서만 열림)
+- 관리자 페이지: http://localhost:8787/admin (비밀번호 기본 `1234`, `.env`의 `ADMIN_PASSWORD`로 변경) — 학교 등록 요청 승인, 데모 데이터 켜기/끄기
 - 기록 전부 지우고 시작: `node server/server.js --reset`
 - 같은 와이파이의 친구와 대결: `node server/server.js --lan` → 친구는 `http://내PC의IP:8787` 로 접속
 
