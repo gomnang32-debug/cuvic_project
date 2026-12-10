@@ -527,7 +527,7 @@ function viewJoin() {
   document.title = 'BUILD 대학교 — 공부한 시간이 학점이 되는 곳';
   $('#view').innerHTML = `
   <div class="join">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:28px"><span class="logo"><b>BUILD</b><span>대학교</span></span><button class="theme-btn" data-theme-toggle aria-label="라이트/다크 모드 전환">${$('.top .theme-btn').innerHTML}</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:28px"><span class="logo"><i class="mark" aria-hidden="true"></i><b>BUILD</b></span><button class="theme-btn" data-theme-toggle aria-label="라이트/다크 모드 전환">${$('.top .theme-btn').innerHTML}</button></div>
     <div class="cols">
       <form class="card main" id="joinForm" autocomplete="off">
         <h1>회원가입</h1>
