@@ -99,6 +99,7 @@ function advance(now = Date.now()) {
     r.comboSec = 0;
     if (!r.distractCounted && r.distractSec >= DISTRACT_COUNT_SEC) {
       d.distractions += 1;
+      (d.dhours ||= new Array(24).fill(0))[hourOf(Date.now())] += 1;   //몇 시에 이탈했는지 (시간대별 이탈 그래프)
       r.distractCounted = true;
     }
   } else if (s === 'away') {

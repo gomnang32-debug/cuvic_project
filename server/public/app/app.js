@@ -19,7 +19,7 @@ const LS = {
 const K = { account: 'build-account', settings: 'build-web-settings', days: 'build-web-days', timer: 'build-timer' };
 const COMBO = 1500;
 const AWAY_COUNT = 30; // 30초 넘게 비우면 이탈 1회
-const emptyDay = () => ({ focusSec: 0, awaySec: 0, hours: new Array(24).fill(0), distractions: 0, combos: 0 });
+const emptyDay = () => ({ focusSec: 0, awaySec: 0, hours: new Array(24).fill(0), dhours: new Array(24).fill(0), distractions: 0, combos: 0 });
 
 let account = LS.get(K.account, null);
 let settings = { goalMin: 240, checkMin: 25, semesterStart: defaultSemesterStart(), ...LS.get(K.settings, {}) };
@@ -137,6 +137,7 @@ function backToTab(now = Date.now()) {
   timer.awaySince = null;
   if (away >= AWAY_COUNT) {
     today().distractions += 1;
+    (today().dhours ||= new Array(24).fill(0))[hourOf(now - away * 1000)] += 1; //벗어난 시각의 시간대
     timer.comboSec = 0;
     toast(`${dur(away) === '0분' ? Math.round(away) + '초' : dur(away)} 동안 이 탭을 벗어났어요 · 그 시간은 빠졌어요`, 3500);
   }
@@ -238,7 +239,7 @@ function stop() {
 // ---------- 서버 ----------
 function hbBody(studying) {
   const d = today();
-  return { userId: account.userId, token: account.token, date: dateKey(), focusSec: Math.floor(d.focusSec), awaySec: Math.floor(d.awaySec || 0), combos: d.combos, distractions: d.distractions, hours: d.hours.map(Math.round), studying, via: 'web' };
+  return { userId: account.userId, token: account.token, date: dateKey(), focusSec: Math.floor(d.focusSec), awaySec: Math.floor(d.awaySec || 0), combos: d.combos, distractions: d.distractions, hours: d.hours.map(Math.round), dhours: d.dhours, studying, via: 'web' };
 }
 async function sendBeat(studying) {
   if (!account) return;

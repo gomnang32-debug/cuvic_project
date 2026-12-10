@@ -169,3 +169,20 @@ test('시드 사용자: 같은 ID·날짜면 항상 같은 기록, 하루가 지
   }
   assert.ok(found > 20, '공부한 날이 너무 적음');
 });
+
+test('FR7: 주간 합계에 요일별 이탈 횟수와 시간대별 이탈 횟수가 들어감', async () => {
+  const { sumWeek } = await import('../extension/lib/grade.js');
+  const { parseKey } = await import('../extension/lib/util.js');
+  const start = parseKey('2026-12-07'); //월요일
+  const dh = (h, n) => { const a = new Array(24).fill(0); a[h] = n; return a; };
+  const days = {
+    '2026-12-07': { focusSec: 3600, distractions: 2, dhours: dh(10, 2), hours: new Array(24).fill(0) },
+    '2026-12-09': { focusSec: 1800, distractions: 3, dhours: dh(22, 3), hours: new Array(24).fill(0) },
+    '2026-12-10': { focusSec: 600, distractions: 1, hours: new Array(24).fill(0) }, //예전 기록(dhours 없음)
+  };
+  const w = sumWeek(days, start);
+  assert.deepEqual(w.perDayDist, [2, 0, 3, 1, 0, 0, 0]);
+  assert.equal(w.dheat[10], 2);
+  assert.equal(w.dheat[22], 3);
+  assert.equal(w.distractions, 6);
+});

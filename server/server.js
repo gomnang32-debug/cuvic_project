@@ -517,7 +517,14 @@ const routes = {
       if (sum > focusSec + 60) hours = hours.map((x) => (x * focusSec) / sum);
       hours = hours.map((x) => Math.round(x));
     }
-    day[b.userId] = { focusSec, awaySec, combos, topCombos, distractions: Math.max(0, Math.min(999, Number(b.distractions) || 0)), studying: !!b.studying, lastSeen: now, hours, via, src };
+    const distractions = Math.max(0, Math.min(999, Number(b.distractions) || 0));
+    //시간대별 이탈 횟수: 0 이상 정수 24칸, 합이 하루 이탈 횟수를 넘으면 받지 않음
+    let dhours = prev.dhours;
+    if (Array.isArray(b.dhours) && b.dhours.length === 24) {
+      const x = b.dhours.map((v) => Math.max(0, Math.floor(Number(v) || 0)));
+      if (x.reduce((a, v) => a + v, 0) <= distractions) dhours = x;
+    }
+    day[b.userId] = { focusSec, awaySec, combos, topCombos, distractions, studying: !!b.studying, lastSeen: now, hours, ...(dhours ? { dhours } : {}), via, src };
     checkOvertakes(date);
     save();
     return { ok: true, score: userScore(focusSec, combos) };
@@ -530,7 +537,7 @@ const routes = {
     const days = {};
     for (const [date, d] of Object.entries(db.days)) {
       const x = d[b.userId];
-      if (x) days[date] = { focusSec: x.focusSec, awaySec: x.awaySec || 0, distractions: x.distractions || 0, combos: x.combos || 0, hours: x.hours || new Array(24).fill(0), via: x.via };
+      if (x) days[date] = { focusSec: x.focusSec, awaySec: x.awaySec || 0, distractions: x.distractions || 0, combos: x.combos || 0, hours: x.hours || new Array(24).fill(0), dhours: x.dhours, via: x.via };
     }
     return { profile: { userId: b.userId, school: u.school, dept: u.dept, nickname: u.nickname, ranking: u.ranking !== false, schoolStatus: schoolStatus(u.school), hasPassword: !!u.pw }, days };
   },

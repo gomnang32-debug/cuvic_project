@@ -77,7 +77,7 @@ export async function heartbeat(st, studying) {
   try {
     await call(st.settings.serverUrl, '/api/heartbeat', {
       method: 'POST',
-      body: JSON.stringify({ userId: p.userId, token: p.token, date, focusSec: Math.floor(d.focusSec), awaySec: Math.floor(d.awaySec || 0), combos: d.combos, distractions: d.distractions, studying, hours: (d.hours || []).map(Math.round), via: 'ext' }),
+      body: JSON.stringify({ userId: p.userId, token: p.token, date, focusSec: Math.floor(d.focusSec), awaySec: Math.floor(d.awaySec || 0), combos: d.combos, distractions: d.distractions, studying, hours: (d.hours || []).map(Math.round), dhours: d.dhours, via: 'ext' }),
     });
     return true;
   } catch {

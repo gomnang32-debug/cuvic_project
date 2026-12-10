@@ -286,3 +286,17 @@ test('개인정보: 처리방침 페이지에 보관 기간·국외 이전·문�
     await s2.stop();
   }
 });
+
+test('FR7: 시간대별 이탈 횟수(dhours)를 저장하고, 합이 하루 이탈 횟수를 넘으면 받지 않음', async () => {
+  const u = (await join('충북대학교', '이탈시간대')).json;
+  const dh = new Array(24).fill(0);
+  dh[14] = 2;
+  await beat(u, { focusSec: 30, distractions: 2, dhours: dh });
+  let d = (await api(srv.url, '/api/me', { userId: u.userId, token: u.token })).json.days[todayKey()];
+  assert.deepEqual(d.dhours, dh);
+  const bad = new Array(24).fill(0);
+  bad[3] = 50;
+  await beat(u, { focusSec: 40, distractions: 2, dhours: bad });
+  d = (await api(srv.url, '/api/me', { userId: u.userId, token: u.token })).json.days[todayKey()];
+  assert.deepEqual(d.dhours, dh, '이탈 횟수보다 많은 시간대 기록을 받음');
+});

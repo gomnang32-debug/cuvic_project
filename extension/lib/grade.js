@@ -24,19 +24,21 @@ export function focusScore(hours, distractions) {
 
 export function sumWeek(days, start) {
   let focusSec = 0, distractions = 0, combos = 0;
-  const perDay = [], heat = new Array(24).fill(0);
+  const perDay = [], perDayDist = [], heat = new Array(24).fill(0), dheat = new Array(24).fill(0);
   for (let i = 0; i < 7; i++) {
     const k = dateKey(addDays(start, i));
     const d = days[k];
     perDay.push(d ? d.focusSec : 0);
+    perDayDist.push(d ? d.distractions || 0 : 0);                   //요일별 이탈 횟수
     if (d) {
       focusSec += d.focusSec;
       distractions += d.distractions || 0;
       combos += d.combos || 0;
       (d.hours || []).forEach((v, h) => (heat[h] += v));
+      (d.dhours || []).forEach((v, h) => (dheat[h] += v));           //시간대별 이탈 횟수
     }
   }
-  return { focusSec, distractions, combos, perDay, heat };
+  return { focusSec, distractions, combos, perDay, perDayDist, heat, dheat };
 }
 
 export function weekReport(days, now = new Date()) {

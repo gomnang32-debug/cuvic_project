@@ -109,6 +109,14 @@ export function createDash(opts) {
     const goalY = Math.round(((ST.settings.goalMin / 60) / maxH) * H);
     const hm = Math.max(...w.heat, 1);
     const heat = w.heat.map((v, i) => `<i title="${i}시 · ${dur(v)}" style="background:${RAMP[v <= 0 ? 0 : Math.min(4, 1 + Math.floor((v / hm) * 3.99))]}"></i>`).join('');
+    //이탈 횟수 그래프 (요일별 · 시간대별)
+    const dMax = Math.max(1, ...w.perDayDist);
+    const distBars = w.perDayDist.map((n, i) => i > todayIdx
+      ? '<div class="dc"></div>'
+      : `<div class="dc" title="${DOW[i]} · 이탈 ${n}회"><div class="dbar" style="height:${n ? Math.max(3, Math.round((n / dMax) * 30)) : 0}px"></div><span class="dn">${n}</span></div>`).join('');
+    const dhMax = Math.max(1, ...w.dheat);
+    const dheat = w.dheat.map((n, i) => `<i title="${i}시 · 이탈 ${n}회" style="background:${n ? `color-mix(in srgb, var(--orange) ${Math.round(25 + (n / dhMax) * 75)}%, var(--soft))` : 'var(--soft)'}"></i>`).join('');
+    const worstH = w.dheat.some((n) => n > 0) ? w.dheat.indexOf(dhMax) : -1;
     const rate = today.focusSec > 0 ? today.distractions / (today.focusSec / 3600) : 0;
     const lg = league(rankBy);
     const me = lg.find((s) => s.me);
@@ -148,9 +156,13 @@ export function createDash(opts) {
         <div class="ph"><h2>요일별 순공</h2><span class="sub">이번 주 ${w.hours.toFixed(1)}시간 · ${TARGET_HOURS}시간이면 시간 점수 만점</span></div>
         <div class="bars">${bars}<div class="goal-line" style="bottom:${goalY}px"><span>목표 ${ST.settings.goalMin / 60}h</span></div></div>
         <div class="days">${DOW.map((d, i) => `<span style="font-weight:${i === todayIdx ? 700 : 400}">${d}${i === todayIdx ? ' (오늘)' : ''}</span>`).join('')}</div>
+        <div class="dlabel"><span>요일별 이탈</span><span class="sub">이번 주 ${w.distractions}회</span></div>
+        <div class="dbars">${distBars}</div>
         <div style="margin-top:28px;font-size:14px;font-weight:700">시간대별 · 이번 주 합계</div>
-        <div class="heat">${heat}</div>
-        <div class="heatx"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div>
+        <div class="hrow"><span class="hl">순공</span><div class="heat">${heat}</div></div>
+        <div class="hrow"><span class="hl">이탈</span><div class="heat dheat">${dheat}</div></div>
+        <div class="hrow"><span class="hl"></span><div class="heatx"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div></div>
+        ${worstH >= 0 ? `<div class="dnote">이번 주에는 <b>${worstH}시</b>대에 가장 많이 이탈했어요 (${dhMax}회)</div>` : ''}
       </div>
       <div class="panel">
         <div class="ph"><h2>내 캠퍼스</h2><span class="sub">${weeks.length}층 완공 · 1층 공사 중</span></div>

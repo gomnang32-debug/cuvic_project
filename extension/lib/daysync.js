@@ -22,6 +22,7 @@ export function mergeToday(local, src) {
     }
     changed = true;
   }
+  if (Array.isArray(src.dhours) && (src.distractions || 0) > (local.distractions || 0)) local.dhours = src.dhours.slice(); //이탈이 더 많은 쪽의 시간대 기록
   for (const k of ['combos', 'distractions']) {
     const v = Math.max(local[k] || 0, src[k] || 0);
     if (v !== local[k]) { local[k] = v; changed = true; }

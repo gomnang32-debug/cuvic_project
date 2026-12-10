@@ -147,3 +147,17 @@ body { background: var(--bg); }
 @media (max-width: 860px) {
   .hero .pswitch { position: static; justify-self: end; margin: -6px 0 -4px; }
 }
+
+/*이탈 횟수 그래프 (FR7)*/
+.dlabel { display: flex; justify-content: space-between; align-items: baseline; margin-top: 18px; font-size: 13px; font-weight: 700; color: var(--orange); }
+.dlabel .sub { font-weight: 400; color: var(--muted); }
+.dbars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 16px; align-items: end; height: 52px; margin-top: 6px; }
+.dbars .dc { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; height: 100%; }
+.dbars .dbar { width: 100%; max-width: 56px; border-radius: 4px 4px 0 0; background: var(--orange); opacity: .85; }
+.dbars .dn { font-family: var(--mono); font-size: 11px; color: var(--ink2); }
+.hrow { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: center; }
+.hrow .hl { font-size: 12px; color: var(--muted); }
+.hrow .heat { margin-top: 6px; }
+.dheat i { height: 18px; }
+.dnote { margin-top: 10px; font-size: 13px; color: var(--ink2); }
+.dnote b { color: var(--orange); }

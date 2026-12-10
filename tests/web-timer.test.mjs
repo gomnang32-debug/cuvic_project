@@ -200,3 +200,22 @@ test('로그인: 상단 로그아웃 → 이름+비밀번호로 다시 로그인
   assert.match(await page.textContent('#toast'), /다른 곳에서 로그인/);
   await page.close();
 });
+
+test('FR7 웹 타이머: 이탈하면 그 시간대에 기록되고, 내 기록 화면에 요일별·시간대별 이탈 그래프가 나옴', async () => {
+  const page = await openAndJoin('이탈그래프');
+  await page.clock.runFor(3_000);
+  const hourAtLeave = await page.evaluate(() => (new Date(Date.now() + 9 * 3600000)).getUTCHours());
+  await leave(page);
+  await page.clock.runFor(31_000);
+  await back(page);
+  await page.clock.runFor(6_000);
+  const d = await todayOf(page);
+  assert.equal(d.distractions, 1);
+  assert.equal(d.dhours?.[hourAtLeave], 1, '이탈한 시간대에 기록되지 않음');
+  await page.evaluate(() => (location.hash = '#me'));
+  await page.waitForSelector('.dbars');
+  assert.match(await page.textContent('.dlabel'), /이번 주 1회/);
+  assert.equal(await page.locator('.dheat i').count(), 24);
+  assert.match(await page.textContent('.dnote'), new RegExp(`${hourAtLeave}시`));
+  await page.close();
+});

@@ -46,5 +46,5 @@ export async function save(st) {
 }
 
 export function emptyDay() {
-  return { focusSec: 0, awaySec: 0, hours: new Array(24).fill(0), distractions: 0, distractSec: 0, combos: 0, firstRank: null, goalNotified: false };
+  return { focusSec: 0, awaySec: 0, hours: new Array(24).fill(0), dhours: new Array(24).fill(0), distractions: 0, distractSec: 0, combos: 0, firstRank: null, goalNotified: false };
 }
