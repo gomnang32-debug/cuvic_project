@@ -73,7 +73,7 @@
 .linkbtn:hover { background: var(--hover); color: var(--ink); }
 
 /* 설정 */
-.set { max-width: 860px; }
+.set { max-width: 860px; margin: 0 auto; }
 .set .sec { padding: 28px; margin-bottom: 16px; }
 .set h2 { font-size: 18px; margin: 0 0 4px; }
 .set .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }

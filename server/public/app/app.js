@@ -459,7 +459,7 @@ function updateMini(force) {
   const on = st !== 'off';
   $('#mGo').textContent = on ? '공부 멈추기' : '공부 시작';
   $('#mGo').classList.toggle('stop', on);
-  $('#mNote').textContent = linked ? (tab && on ? `지금 탭: ${tab.title || '브라우저'}` : '확장 프로그램으로 자동 판별 중') : account ? '웹 타이머 · 이 탭에 있는 시간만 재요' : '게스트 · 이 브라우저에만 저장돼요';
+  $('#mNote').textContent = linked ? (tab && on ? `지금 탭: ${tab.title || '브라우저'}` : '확장 프로그램으로 자동 판별 중') : account ? '웹 타이머 · 이 탭에 있는 시간만 재요' : '';
 }
 
 function showExtGuide() {
