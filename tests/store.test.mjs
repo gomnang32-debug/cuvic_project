@@ -11,8 +11,8 @@ const me = (srv, u) => api(srv.url, '/api/me', { userId: u.userId, token: u.toke
 
 test('Supabase 저장: 서버를 껐다 켜도 계정·오늘 기록·학교 요청이 그대로 남음', async () => {
   const s1 = await startServer({ env: env() });
-  const u = (await api(s1.url, '/api/register', { agree: true, age14: true, school: '충북대', dept: '소프트웨어학부', nickname: '재시작' })).json;
-  const odd = (await api(s1.url, '/api/register', { agree: true, age14: true, school: '없는대학교', nickname: '요청자' })).json;
+  const u = (await api(s1.url, '/api/register', { agree: true, age14: true, password: '1234', school: '충북대', dept: '소프트웨어학부', nickname: '재시작' })).json;
+  const odd = (await api(s1.url, '/api/register', { agree: true, age14: true, password: '1234', school: '없는대학교', nickname: '요청자' })).json;
   await api(s1.url, '/api/heartbeat', { userId: u.userId, token: u.token, date: todayKey(), focusSec: 40, combos: 0 });
   const before = (await me(s1, u)).json.days[todayKey()];
   assert.ok(before.focusSec > 0);
@@ -35,7 +35,7 @@ test('Supabase 저장: 서버를 껐다 켜도 계정·오늘 기록·학교 요
 test('Supabase 저장: 토큰은 해시로만 저장되고, 탈퇴하면 그 사람 기록이 지워짐', async () => {
   const s1 = await startServer({ env: env() });
   try {
-    const u = (await api(s1.url, '/api/register', { agree: true, age14: true, school: '충북대', nickname: '탈퇴' })).json;
+    const u = (await api(s1.url, '/api/register', { agree: true, age14: true, password: '1234', school: '충북대', nickname: '탈퇴' })).json;
     await api(s1.url, '/api/heartbeat', { userId: u.userId, token: u.token, date: todayKey(), focusSec: 10 });
     await new Promise((r) => setTimeout(r, 1600)); // 저장(1초 모아서) 기다림
     const row = sb.tables.build_users.get(u.userId);
@@ -55,7 +55,7 @@ test('Supabase 저장: 토큰은 해시로만 저장되고, 탈퇴하면 그 사
 test('Supabase 저장: 바뀐 행만 올림 (변화가 없으면 쓰지 않음)', async () => {
   const s1 = await startServer({ env: env() });
   try {
-    const u = (await api(s1.url, '/api/register', { agree: true, age14: true, school: '충북대', nickname: '변경분' })).json;
+    const u = (await api(s1.url, '/api/register', { agree: true, age14: true, password: '1234', school: '충북대', nickname: '변경분' })).json;
     await new Promise((r) => setTimeout(r, 1600));
     sb.calls.length = 0;
     await api(s1.url, '/api/heartbeat', { userId: u.userId, token: u.token, date: todayKey(), focusSec: 5 });
@@ -102,7 +102,7 @@ test('시드 사용자: SEED_USERS만큼 계정·지난 기록을 Supabase에 �
   const s1 = await startServer({ env: { ...env(), SEED_USERS: '40' } });
   let real;
   try {
-    real = (await api(s1.url, '/api/register', { agree: true, age14: true, school: '충북대', nickname: '진짜사람' })).json;
+    real = (await api(s1.url, '/api/register', { agree: true, age14: true, password: '1234', school: '충북대', nickname: '진짜사람' })).json;
     await api(s1.url, '/api/heartbeat', { userId: real.userId, token: real.token, date: todayKey(), focusSec: 30 });
     await new Promise((r) => setTimeout(r, 1600));
     const seeds = [...sb.tables.build_users.values()].filter((r) => r.id.startsWith('seed-'));

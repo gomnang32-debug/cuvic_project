@@ -53,7 +53,10 @@
         <div class="field combo-wrap"><label for="school">학교</label><input class="input" id="school" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="schoolList" placeholder="학교 검색 (예: 충북대, 카이스트)" autocomplete="off"><ul class="sug" id="schoolList" role="listbox" hidden></ul><span class="hint" id="schoolHint">전국 4년제 대학 목록에서 골라요. 줄임말도 돼요.</span></div>
         <div class="field"><label for="dept">학과 <span class="hint" style="font-weight:400">(선택)</span></label><input class="input" id="dept" list="depts" placeholder="비워 둬도 돼요"><datalist id="depts"></datalist><span class="hint">넣으면 학교 안 학과 랭킹에도 참여해요. 나중에 설정에서 넣어도 돼요.</span></div>
       </div>
-      <div class="field"><label for="nick">닉네임</label><input class="input" id="nick" maxlength="12" placeholder="랭킹에 보일 이름" required><span class="hint">실명 대신 닉네임만 공개돼요.</span></div>
+      <div class="row2">
+        <div class="field"><label for="nick">이름 (닉네임)</label><input class="input" id="nick" maxlength="12" placeholder="랭킹에 보일 이름" required autocomplete="username"><span class="hint">사이트에 로그인할 때 써요.</span></div>
+        <div class="field"><label for="pw">비밀번호</label><input class="input" id="pw" type="password" minlength="4" maxlength="32" placeholder="4자 이상" autocomplete="new-password"><span class="hint">숫자만 4자리여도 돼요. 이미 사이트 계정이 있으면 사이트를 열면 자동으로 연결돼요.</span></div>
+      </div>
       <div class="opt">
         <div><b>학교·학과 랭킹에 참여하기</b><span class="hint" style="font-size:13px">내 순공 시간이 학교 점수에 더해져요. 끄면 점수를 보내지 않고, 설정에서 언제든 바꿀 수 있어요.</span></div>
         <button type="button" class="switch" id="rank" role="switch" aria-checked="true" aria-label="랭킹 참여"></button>

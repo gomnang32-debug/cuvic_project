@@ -18,10 +18,16 @@ export const VIEW_TITLES = { me: '내 기록', battle: '학교 대항전', campu
  */
 export function createDash(opts) {
   let ST = null, S = null, LG = null;
+  let LGday = null, LGmonth = null;                                     //하루 리그 · 한 달 리그
+  let period = opts.period === 'month' ? 'month' : 'day';               //대항전 화면에서 보는 리그
   let rankBy = 'score';
   let prevRival = null;
   let prevMyRank = null;
   let view = 'me';
+  /** 지금 화면에 쓸 리그: 대항전에서 '한 달'을 골랐으면 한 달 리그, 나머지는 하루 리그 */
+  function pick() {
+    LG = view === 'battle' && period === 'month' && LGmonth ? LGmonth : LGday;
+  }
 
   function liveScore(s) {
     if (!LG) return s.score;
@@ -168,9 +174,18 @@ export function createDash(opts) {
 
   // ---------- 대항전 ----------
   function untilMidnight() {
-    // 대항전은 한국 시간 0시에 초기화
+    //하루 판은 한국 시간 0시, 한 달 판은 다음 달 1일 0시에 마감 (서버가 알려 준 마감 시각 우선)
     const n = Date.now();
-    return (kstMidnight(n) + 86400000 - n) / 1000;
+    const end = LG?.ends || kstMidnight(n) + 86400000;
+    return Math.max(0, (end - n) / 1000);
+  }
+  const isMonth = () => LG?.period === 'month';
+  /** 이번 달 내 점수 합계 (내 기록 기준) */
+  function myMonthPts() {
+    const prefix = dateKey().slice(0, 8);
+    let pts = 0;
+    for (const [k, d] of Object.entries(ST.days || {})) if (k.startsWith(prefix)) pts += userScore(d.focusSec || 0, d.combos || 0);
+    return pts;
   }
 
   function viewBattle() {
@@ -181,7 +196,7 @@ export function createDash(opts) {
     const rival = me && me.rank > 1 ? byScore[me.rank - 2] : null;
     const chaser = me ? byScore[me.rank] : null;
     const today = ST.days[dateKey()] || { focusSec: 0, combos: 0 };
-    const myPts = userScore(today.focusSec, today.combos);
+    const myPts = isMonth() ? myMonthPts() : userScore(today.focusSec, today.combos);
     const share = me && me.live > 0 ? (myPts / me.live) * 100 : 0;
     const comboPct = Math.min(100, ((S.comboSec || 0) / 1500) * 100);
 
@@ -225,18 +240,19 @@ export function createDash(opts) {
 
     return `
     <div class="hero" id="hero">
+      ${LGmonth ? `<div class="pswitch" role="tablist" aria-label="대항전 기간"><button role="tab" data-period="day" aria-selected="${!isMonth()}" class="${isMonth() ? '' : 'on'}">하루</button><button role="tab" data-period="month" aria-selected="${isMonth()}" class="${isMonth() ? 'on' : ''}">한 달</button></div>` : ''}
       <div style="position:relative;z-index:1">
-        <span class="tagl"><span class="dot live" style="background:#F97316;color:#F97316;width:8px;height:8px"></span>LIVE · 오늘의 학교 대항전</span>
+        <span class="tagl"><span class="dot live" style="background:#F97316;color:#F97316;width:8px;height:8px"></span>LIVE · ${isMonth() ? `${Number(LG.month.slice(5))}월 학교 대항전` : '오늘의 학교 대항전'}</span>
         <h1>공부한 만큼, <em>학교 점수가 올라요</em></h1>
-        <div class="sub">순공 1분이 우리 학교 1점. 매일 0시에 새 판이 열려요.</div>
+        <div class="sub">${isMonth() ? '한 달 동안 매일의 점수가 쌓여요. 매달 1일 0시에 새 판이 열려요.' : '순공 1분이 우리 학교 1점. 매일 0시에 새 판이 열려요.'}</div>
         ${!me && ST.profile.schoolStatus && ST.profile.schoolStatus !== 'ok' ? `<div class="box" style="margin-top:18px"><div class="lbl">${ST.profile.schoolStatus === 'rejected' ? '등록이 거절된 학교' : '학교 등록 대기 중'}</div><div style="font-size:22px;font-weight:700;margin:4px 0">${esc(ST.profile.school)}</div><div class="lbl">${ST.profile.schoolStatus === 'rejected' ? '설정 › 랭킹·계정에서 목록에 있는 학교를 다시 골라 주세요.' : '목록에 없는 학교라 승인되면 대항전 점수에 더해져요. 같은 학교 학생 3명이 가입하면 자동 승인돼요. 그동안 공부 기록과 학점은 그대로 쌓여요.'}</div></div>` : ''}
         ${me ? `<div class="rankbig"><span class="r">${me.rank}위</span><div><div class="s" data-live="${esc(me.name)}" data-by="score">${fmtNum(me.live)}점</div><div class="u">${esc(me.name)} · ${fmtNum(byScore.length)}개 학교 중 · 1인 평균 ${avgRank}위</div></div></div>
         <div class="meta"><span><span class="dot live green" style="width:8px;height:8px;background:#4ADE80;color:#4ADE80"></span> 지금 공부 중 <b>${fmtNum(me.studying)}</b>명</span><span>참여 <b>${fmtNum(me.members)}</b>명</span><span>분당 <b>+${fmtNum(me.studying)}</b>점</span></div>` : ''}
       </div>
       <div class="right">
-        <div class="box"><div class="lbl">오늘 판 마감까지</div><div class="cd" id="cd">--:--:--</div></div>
+        <div class="box"><div class="lbl">${isMonth() ? '이번 달 판 마감까지' : '오늘 판 마감까지'}</div><div class="cd" id="cd">--:--:--</div></div>
         <div class="box">
-          <div class="lbl">내 기여 · ${esc(ST.profile.nickname)}</div>
+          <div class="lbl">${isMonth() ? '이번 달 내 기여' : '내 기여'} · ${esc(ST.profile.nickname)}</div>
           <div style="display:flex;align-items:baseline;gap:10px;margin-top:4px"><span class="cd" style="color:var(--yellow)" id="myPts">${fmtNum(myPts)}점</span><span class="lbl">${me ? `우리 학교 점수의 ${share.toFixed(2)}%` : '학교 승인 후 더해져요'}</span></div>
           <div class="lbl" style="margin-top:8px">다음 콤보(+5점)까지 ${S.state === 'study' ? `${25 - Math.floor((S.comboSec || 0) / 60)}분` : opts.comboHint}</div>
           <div class="bar"><i style="width:${comboPct}%"></i></div>
@@ -306,6 +322,7 @@ export function createDash(opts) {
     </div>`;
   }
   function tick() {
+    pick();
     $$('[data-live]').forEach((el) => {
       const s = LG?.schools.find((x) => x.name === el.dataset.live);
       if (!s) return;
@@ -314,12 +331,15 @@ export function createDash(opts) {
       el.textContent = fmtNum(v) + suffix;
     });
     if ($('#cd')) {
-      const t = hms(untilMidnight());
-      $('#cd').textContent = `${pad(t.h)}:${pad(t.m)}:${pad(t.s)}`;
+      const sec = untilMidnight();
+      const days = Math.floor(sec / 86400);
+      const t = hms(sec - days * 86400);
+      $('#cd').textContent = `${days ? days + '일 ' : ''}${pad(t.h)}:${pad(t.m)}:${pad(t.s)}`;
     }
   }
 
   function checkSmash() {
+    pick();
     const me = league('score').find((s) => s.me);
     if (!me) return;
     if (prevMyRank && me.rank < prevMyRank) {
@@ -333,17 +353,26 @@ export function createDash(opts) {
 
   function render(v = view) {
     view = v;
+    pick();
     if (!ST) return;
     const html = view === 'battle' ? viewBattle() : view === 'campus' ? viewCampus() : viewMe();
     opts.root.innerHTML = html;
     $$('.seg button', opts.root).forEach((b) => (b.onclick = () => { rankBy = b.dataset.by; render(); }));
+    $$('.pswitch button', opts.root).forEach((b) => (b.onclick = () => {
+      if (b.dataset.period === period) return;
+      period = b.dataset.period;
+      prevRival = null;
+      prevMyRank = null;
+      opts.onPeriod?.(period);                                          //고른 기간 기억
+      render();
+    }));
     const start = $('#startNow', opts.root);
     if (start) start.onclick = () => opts.onStart();
     tick();
   }
 
   return {
-    setData(d) { ST = d.ST; S = d.S; if (d.LG) LG = d.LG; },
+    setData(d) { ST = d.ST; S = d.S; if (d.LG) LGday = d.LG; if ('LGM' in d) LGmonth = d.LGM; pick(); },
     render,
     tick,
     checkSmash,

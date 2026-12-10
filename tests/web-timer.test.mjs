@@ -28,6 +28,7 @@ async function openAndJoin(nick) {
   await page.fill('#school', '충북대');
   await page.press('#school', 'Tab'); // 칸을 벗어나면 공식 이름으로 바뀜
   await page.fill('#nick', nick);
+  await page.fill('#pw', '1234');
   await page.check('#agree');
   await page.check('#age14');
   await page.click('#joinBtn');
@@ -148,6 +149,7 @@ test('가입: 개인정보 처리방침 동의·만 14세 확인 없이는 가�
   await page.fill('#school', '충북대');
   await page.press('#school', 'Tab');
   await page.fill('#nick', '동의안함');
+  await page.fill('#pw', '1234');
   await page.click('#joinBtn');
   await page.waitForTimeout(300);
   assert.match(await page.textContent('#err'), /처리방침/);
@@ -156,5 +158,45 @@ test('가입: 개인정보 처리방침 동의·만 14세 확인 없이는 가�
   await page.waitForTimeout(300);
   assert.match(await page.textContent('#err'), /14세/);
   assert.equal(await page.evaluate(() => localStorage.getItem('build-account')), null);
+  await page.close();
+});
+
+test('대항전: 오른쪽 위 스위치로 하루 ↔ 한 달 전환, 고른 것은 기억', async () => {
+  const page = await openAndJoin('스위치');
+  await page.evaluate(() => (location.hash = '#battle'));
+  await page.waitForSelector('.pswitch button[data-period="month"]');
+  assert.match(await page.textContent('.hero .tagl'), /오늘의 학교 대항전/);
+  await page.click('.pswitch button[data-period="month"]');
+  assert.match(await page.textContent('.hero .tagl'), /월 학교 대항전/);
+  assert.match(await page.textContent('.hero .right .lbl'), /이번 달 판 마감까지/);
+  assert.match(await page.textContent('#cd'), /^\d+일 \d\d:\d\d:\d\d$|^\d\d:\d\d:\d\d$/);
+  await page.reload();
+  await page.evaluate(() => (location.hash = '#battle'));
+  await page.waitForSelector('.pswitch button.on');
+  assert.equal(await page.getAttribute('.pswitch button.on', 'data-period'), 'month', '고른 기간을 기억하지 못함');
+  await page.close();
+});
+
+test('로그인: 상단 로그아웃 → 이름+비밀번호로 다시 로그인, 다른 곳에서 로그인하면 이 기기는 로그아웃', async () => {
+  const page = await openAndJoin('재로그인');
+  page.on('dialog', (d) => d.accept());
+  await page.click('#logoutTop');
+  await page.waitForSelector('#joinBtn');
+  await page.click('#loginBtn');
+  await page.fill('#lgName', '재로그인');
+  await page.fill('#lgPw', '9999');
+  await page.click('#lgGo');
+  await page.waitForFunction(() => /맞지 않아요/.test(document.querySelector('#lgErr')?.textContent || ''));
+  await page.fill('#lgPw', '1234');
+  await page.click('#lgGo');
+  await page.waitForSelector('#top:not([hidden])');
+  const acc = await page.evaluate(() => JSON.parse(localStorage.getItem('build-account')));
+  assert.equal(acc.nickname, '재로그인');
+  //다른 기기에서 로그인 → 이 페이지는 다음 서버 요청에서 로그아웃됨
+  const r = await fetch(srv.url + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nickname: '재로그인', password: '1234' }) });
+  assert.equal(r.status, 200);
+  await page.clock.runFor(61_000);
+  await page.waitForSelector('#joinBtn', { timeout: 5000 });
+  assert.match(await page.textContent('#toast'), /다른 곳에서 로그인/);
   await page.close();
 });

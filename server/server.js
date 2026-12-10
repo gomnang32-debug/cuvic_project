@@ -13,7 +13,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { buildLeague, ranked, userScore, SCHOOLS, DEPTS } from '../extension/lib/sim.js';
-import { dateKey, kstMidnight } from '../extension/lib/util.js';
+import { dateKey, kstMidnight, parseKey } from '../extension/lib/util.js';
 import { resolveSchool, norm } from '../extension/lib/schools.js';
 import { openStore } from './store.js';
 import { seedUsers, seedDay, isSeed } from './seed.js';
@@ -128,7 +128,53 @@ function league(date, q = {}) {
   const school = u ? u.school : q.school && canonicalSchool(q.school);
   const status = school ? schoolStatus(school) : null;
   const lg = buildLeague({ date, now, demo: DEMO, real: realUsers(date, now), school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: (db.events[date] || []).map(({ uid, ...e }) => e) }); //소식 주인 ID는 화면에 보내지 않음
-  return { ...lg, me: school ? { school, schoolStatus: status } : null };
+  return { ...lg, period: 'day', ends: kstMidnight(now) + 86400000, me: school ? { school, schoolStatus: status } : null };
+}
+
+//한 달 대항전: 이번 달(한국 시간) 1일부터 오늘까지 하루 점수를 더함
+function monthDates(date) {
+  const out = [];
+  for (let t = parseKey(date.slice(0, 8) + '01').getTime(); dateKey(t) <= date; t += 86400000) out.push(dateKey(t));
+  return out;
+}
+function leagueMonth(date, q = {}) {
+  const now = Date.now();
+  const today = dateKey(now);
+  const u = own(db.users, q.userId) ? db.users[q.userId] : null;
+  const school = u ? u.school : q.school && canonicalSchool(q.school);
+  const status = school ? schoolStatus(school) : null;
+  const sum = new Map();                                                    //사용자 ID → 이번 달 합계
+  for (const d of monthDates(date)) {
+    for (const r of realUsers(d, now)) {
+      let x = sum.get(r.id);
+      if (!x) sum.set(r.id, (x = { ...r, focusSec: 0, score: 0, studying: false }));
+      x.focusSec += r.focusSec;
+      x.score += r.score;
+      if (d === today) x.studying = r.studying;
+    }
+  }
+  const lg = buildLeague({ date, now, demo: false, real: [...sum.values()], school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: (db.events[today] || []).map(({ uid, ...e }) => e) });
+  if (DEMO) {                                                               //데모 학교도 날짜별 점수를 더함
+    const demo = new Map();
+    for (const d of monthDates(date)) {
+      const at = d === today ? now : parseKey(d).getTime() + 86399000;
+      for (const sch of buildLeague({ date: d, now: at, demo: true, real: [] }).schools) {
+        const x = demo.get(sch.name) || { ...sch, score: 0, studying: 0 };
+        x.score += sch.score;
+        x.members = Math.max(x.members, sch.members);
+        if (d === today) x.studying = sch.studying;
+        demo.set(sch.name, x);
+      }
+    }
+    for (const x of lg.schools) {
+      const dm = demo.get(x.name);
+      if (dm) { x.score += dm.score; x.members += dm.members; x.studying += dm.studying; x.avg = x.members ? x.score / x.members : 0; demo.delete(x.name); }
+    }
+    for (const x of demo.values()) lg.schools.push({ ...x, avg: x.members ? x.score / x.members : 0, me: x.name === school });
+  }
+  const [y, m] = date.split('-').map(Number);
+  const ends = parseKey(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`).getTime();
+  return { ...lg, demo: DEMO, period: 'month', month: `${y}-${String(m).padStart(2, '0')}`, ends, me: school ? { school, schoolStatus: status } : null };
 }
 
 /** 순위가 오른 학교가 있으면 '부쉈다' 소식 */
@@ -172,6 +218,50 @@ function auth(b) {
   if (u.lastDay !== today) { u.lastDay = today; save(); }   //마지막 이용일 (하루 한 번만 기록, 자동 삭제 기준)
   return u;
 }
+
+//이름 + 비밀번호 로그인
+const nameKey = (n) => String(n || '').normalize('NFC').replace(/\s+/g, '').toLowerCase(); //대소문자·띄어쓰기 무시
+function findByName(name, exceptId) {
+  const k = nameKey(name);
+  if (!k) return null;
+  for (const [id, u] of Object.entries(db.users)) if (id !== exceptId && nameKey(u.nickname) === k) return id;
+  return null;
+}
+const PW_MIN = 4, PW_MAX = 32;                                              //비밀번호 길이 (숫자만도 됨)
+const pwOk = (p) => typeof p === 'string' && p.length >= PW_MIN && p.length <= PW_MAX;
+function hashPw(pw, salt = crypto.randomBytes(16).toString('hex')) {
+  return { salt, hash: crypto.scryptSync(pw, salt, 32).toString('hex') };   //scrypt (느리게 만든 해시)
+}
+function checkPw(u, pw) {
+  if (!u?.pw || typeof pw !== 'string') return false;
+  const a = Buffer.from(u.pw.hash, 'hex'), b = Buffer.from(hashPw(pw, u.pw.salt).hash, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+/** 새 로그인 토큰을 발급. 이전 토큰은 바로 무효 → 가장 최근에 로그인한 기기만 쓸 수 있음 */
+function newSession(u) {
+  const token = crypto.randomBytes(18).toString('hex');
+  u.tokenHash = hashToken(token);
+  return token;
+}
+//비밀번호 틀린 횟수 제한 (숫자 4자리는 금방 다 시도해 볼 수 있으므로)
+const LOGIN_FAILS = 5, LOGIN_LOCK = 5 * 60 * 1000;                           //이름 하나당 5번 틀리면 5분 잠금
+const IP_FAILS = 30;                                                        //IP 하나당 1시간에 30번 틀리면 잠금
+const fails = new Map();                                                    //'n:이름' | 'i:IP' → { n, first, until }
+function locked(key, now = Date.now()) {
+  const f = fails.get(key);
+  return !!f && f.until > now;
+}
+function failed(key, limit, lockMs, now = Date.now()) {
+  let f = fails.get(key);
+  if (!f || now - f.first > 3600 * 1000) f = { n: 0, first: now, until: 0 };
+  f.n += 1;
+  if (f.n >= limit) { f.until = now + lockMs; f.n = 0; f.first = now; }
+  fails.set(key, f);
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, f] of fails) if (f.until < now && now - f.first > 3600 * 1000) fails.delete(k);
+}, 10 * 60 * 1000).unref();
 
 //계정과 그 사람의 기록을 모두 지움 (탈퇴·자동 삭제 공용)
 function removeUser(id) {
@@ -311,18 +401,58 @@ const routes = {
     const school = canonicalSchool(b.school), dept = clean(b.dept), nickname = clean(b.nickname, 12);
     if (!school || !nickname) return [400, { error: '학교와 닉네임이 필요해요' }];
     if (b.agree !== true || b.age14 !== true) return [400, { error: 'consent', message: '개인정보 처리방침 동의와 만 14세 이상 확인이 필요해요' }];
+    if (!pwOk(b.password)) return [400, { error: 'password', message: `비밀번호는 ${PW_MIN}~${PW_MAX}자로 정해 주세요` }];
+    if (findByName(nickname)) return [409, { error: 'name_taken', message: '이미 쓰고 있는 이름이에요' }];
     if (!joinAllowed(clientIp(req))) return [429, { error: '가입 요청이 너무 많아요. 잠시 뒤에 다시 해 주세요' }]; //형식이 맞는 요청만 횟수에 셈
     const userId = crypto.randomUUID();
-    const token = crypto.randomBytes(18).toString('hex');
-    db.users[userId] = { tokenHash: hashToken(token), school, dept, nickname, ranking: true, createdAt: Date.now(), lastDay: dateKey(), consent: { policy: POLICY_VERSION, age14: true, at: Date.now() } };
+    db.users[userId] = { school, dept, nickname, pw: hashPw(b.password), ranking: true, createdAt: Date.now(), lastDay: dateKey(), consent: { policy: POLICY_VERSION, age14: true, at: Date.now() } };
+    const token = newSession(db.users[userId]);
     requestSchool(school, userId);
     save();
     return { userId, token, school, schoolStatus: schoolStatus(school) };
   },
 
+  //이름 + 비밀번호로 로그인 → 새 토큰 (다른 기기에 있던 로그인은 끊김)
+  'POST /api/login': (b, _q, req) => {
+    const ip = 'i:' + clientIp(req), nk = 'n:' + nameKey(b.nickname);
+    if (locked(ip) || locked(nk)) return [429, { error: 'locked', message: '비밀번호를 여러 번 틀려서 잠시 잠갔어요. 5분 뒤에 다시 해 주세요' }];
+    const id = findByName(b.nickname);
+    const u = id && db.users[id];
+    if (!u || isSeed(id, u) || !checkPw(u, b.password)) {
+      failed(nk, LOGIN_FAILS, LOGIN_LOCK);
+      failed(ip, IP_FAILS, 3600 * 1000);
+      return [401, { error: 'login', message: '이름 또는 비밀번호가 맞지 않아요' }];
+    }
+    fails.delete(nk);
+    const token = newSession(u);
+    u.lastDay = dateKey();
+    save();
+    return { userId: id, token, school: u.school, dept: u.dept, nickname: u.nickname, ranking: u.ranking !== false, schoolStatus: schoolStatus(u.school) };
+  },
+
+  //로그아웃: 이 토큰을 무효로
+  'POST /api/logout': (b) => {
+    const u = auth(b);
+    if (!u) return { ok: true };
+    u.tokenHash = hashToken(crypto.randomBytes(18).toString('hex'));
+    save();
+    return { ok: true };
+  },
+
+  'POST /api/password': (b) => {
+    const u = auth(b);
+    if (!u) return [401, { error: 'auth' }];
+    if (u.pw && !checkPw(u, b.current)) return [403, { error: 'password', message: '지금 비밀번호가 맞지 않아요' }];
+    if (!pwOk(b.password)) return [400, { error: 'password', message: `비밀번호는 ${PW_MIN}~${PW_MAX}자로 정해 주세요` }];
+    u.pw = hashPw(b.password);
+    save();
+    return { ok: true };
+  },
+
   'POST /api/profile': (b) => {
     const u = auth(b);
     if (!u) return [401, { error: 'auth' }];
+    if (b.nickname && findByName(clean(b.nickname, 12), b.userId)) return [409, { error: 'name_taken', message: '이미 쓰고 있는 이름이에요' }];
     if (b.school) u.school = canonicalSchool(b.school);
     requestSchool(u.school, b.userId);
     if ('dept' in b) u.dept = clean(b.dept);
@@ -401,7 +531,7 @@ const routes = {
       const x = d[b.userId];
       if (x) days[date] = { focusSec: x.focusSec, awaySec: x.awaySec || 0, distractions: x.distractions || 0, combos: x.combos || 0, hours: x.hours || new Array(24).fill(0), via: x.via };
     }
-    return { profile: { userId: b.userId, school: u.school, dept: u.dept, nickname: u.nickname, ranking: u.ranking !== false, schoolStatus: schoolStatus(u.school) }, days };
+    return { profile: { userId: b.userId, school: u.school, dept: u.dept, nickname: u.nickname, ranking: u.ranking !== false, schoolStatus: schoolStatus(u.school), hasPassword: !!u.pw }, days };
   },
 
   // ----- 학교 등록 요청 관리 (이 PC에서만) -----
@@ -425,7 +555,8 @@ const routes = {
   'GET /api/league': (_, q) => {
     const d = q.get('date');
     const date = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : dateKey();
-    return league(date, { school: q.get('school') || undefined, dept: q.get('dept') || undefined, userId: q.get('userId') || undefined });
+    const o = { school: q.get('school') || undefined, dept: q.get('dept') || undefined, userId: q.get('userId') || undefined };
+    return q.get('period') === 'month' ? leagueMonth(date, o) : league(date, o);
   },
 };
 

@@ -98,14 +98,24 @@ $('#form').onsubmit = async (e) => {
   if (typed && !school) { box.focus(); draw(); return ($('#err').textContent = "목록에서 학교를 골라 주세요. 없으면 '등록 요청하기'를 눌러요."); }
   const dept = $('#dept').value.trim();
   const nickname = $('#nick').value.trim();
-  if (!school || !nickname) return ($('#err').textContent = '학교와 닉네임을 적어 주세요.');
+  if (!school || !nickname) return ($('#err').textContent = '학교와 이름을 적어 주세요.');
+  const password = $('#pw').value;
+  if (password.length < 4) return ($('#err').textContent = '비밀번호는 4자 이상으로 정해 주세요.');
   if (!$('#agree').checked) return ($('#err').textContent = '개인정보 처리방침에 동의해야 시작할 수 있어요.');
   if (!$('#age14').checked) return ($('#err').textContent = '만 14세 미만은 쓸 수 없어요.');
   $('#submit').disabled = true;
   $('#submit').textContent = '등록 중…';
   const ranking = $('#rank').getAttribute('aria-checked') === 'true';
   const settings = { ...st.settings, ranking, studyMode: true };
-  const profile = await register({ ...st, settings }, { school, dept, nickname, agree: true, age14: true });
+  let profile;
+  try {
+    profile = await register({ ...st, settings }, { school, dept, nickname, password, agree: true, age14: true });
+  } catch (err) {
+    $('#err').textContent = err.status === 409 ? '이미 쓰고 있는 이름이에요. 다른 이름을 골라 주세요.' : err.message;
+    $('#submit').disabled = false;
+    $('#submit').textContent = '공부 모드 시작하기';
+    return;
+  }
   await send({ type: 'set', data: { profile, settings }, sync: true });
   location.href = 'dashboard.html#battle';
 };

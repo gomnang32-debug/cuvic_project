@@ -53,6 +53,13 @@
 .ok-hint { color: var(--green); }
 .pend-hint { color: var(--orange); }
 .err { color: var(--orange); font-size: 13px; min-height: 18px; }
+/*상단 로그아웃*/
+.logout-btn { margin-left: 12px; border: 1px solid var(--line2); background: var(--card); color: var(--ink2); font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.logout-btn:hover { background: var(--hover); color: var(--ink); }
+.logout-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/*로그인 창*/
+.login-form { display: grid; gap: 10px; margin-top: 12px; }
+.login-form .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .linkbtn { background: none; border: 0; color: var(--blue); font: inherit; font-size: 14px; cursor: pointer; padding: 0; text-decoration: underline; }
 
 /* 설정 */
@@ -74,4 +81,13 @@
   .nav a { padding: 0 8px; font-size: 14px; }
   .top-in { gap: 12px; overflow-x: auto; }
   .who { display: none; }
+}
+/*휴대폰: 메뉴는 아래 줄에서 가로로 넘기고, 로그아웃은 로고 줄 오른쪽에*/
+@media (max-width: 640px) {
+  .top-in { flex-wrap: wrap; height: auto; padding: 10px 16px 0; gap: 8px 12px; overflow: visible; }
+  .top-in .logo { order: 1; }
+  .logout-btn { order: 2; margin-left: auto; }
+  .top-in .theme-btn { order: 3; }
+  .nav { order: 4; width: 100%; height: 44px; overflow-x: auto; scrollbar-width: none; }
+  .nav a { white-space: nowrap; flex: none; }
 }

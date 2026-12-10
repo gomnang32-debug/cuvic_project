@@ -6,7 +6,7 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const send = (m) => chrome.runtime.sendMessage(m);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-let ST = null, S = null, LG = null;
+let ST = null, S = null, LG = null, LGM = null;
 const dash = createDash({
   root: $('#view'),
   smashEl: $('#smash'),
@@ -14,14 +14,16 @@ const dash = createDash({
   startLabel: '공부 모드 켜고 참전하기',
   comboHint: '공부 탭에서 25분 연속',
   onStart: async () => { await send({ type: 'toggle', on: true }); await refresh(true); },
+  period: (() => { try { return localStorage.getItem('build-period'); } catch { return null; } })(),
+  onPeriod: (p) => { try { localStorage.setItem('build-period', p); } catch {} },
 });
 
 async function loadAll(withLeague) {
   [ST, S] = await Promise.all([send({ type: 'state' }), send({ type: 'status' })]);
   if (!ST.profile) return (location.href = 'onboarding.html');
-  if (withLeague) LG = await api.getLeague(ST, S.state === 'study');
+  if (withLeague) [LG, LGM] = await Promise.all([api.getLeague(ST, S.state === 'study'), api.getMonthLeague(ST)]);
   else LG ||= ST.league;
-  dash.setData({ ST, S, LG });
+  dash.setData({ ST, S, LG, LGM });
 }
 
 function header(view) {

@@ -136,3 +136,14 @@ body { background: var(--bg); }
   .board .rk .bw { display: none; }
   .who .muted { display: none; }
 }
+
+/*대항전 기간 스위치 (하루 / 한 달)*/
+.hero .pswitch { position: absolute; top: 18px; right: 20px; z-index: 2; display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid var(--inv-line); }
+.hero .pswitch button { border: 0; background: transparent; color: var(--inv-muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.hero .pswitch button.on { background: var(--yellow); color: var(--on-yellow); }
+.hero .pswitch button:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; }
+.hero:has(.pswitch) .right { margin-top: 34px; }
+@media (max-width: 860px) { .hero:has(.pswitch) .right { margin-top: 0; } }
+@media (max-width: 860px) {
+  .hero .pswitch { position: static; justify-self: end; margin: -6px 0 -4px; }
+}

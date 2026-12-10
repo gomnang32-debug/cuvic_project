@@ -25,7 +25,8 @@ let account = LS.get(K.account, null);
 let settings = { goalMin: 240, checkMin: 25, semesterStart: defaultSemesterStart(), ...LS.get(K.settings, {}) };
 let localDays = LS.get(K.days, {});
 let serverDays = {};
-let LG = null;
+let LG = null;                                                           //하루 리그
+let LGM = null;                                                          //한 달 리그
 let ext = { present: false, status: null, at: 0 };
 let timer = { running: false, comboSec: 0, ...LS.get(K.timer, {}), lastTs: Date.now(), lastInput: Date.now(), awaySince: null, checking: false, recent: [] };
 
@@ -253,7 +254,7 @@ async function loadMe() {
     const r = await api('/api/me', { userId: account.userId, token: account.token });
     serverDays = r.days || {};
     const p = r.profile;
-    if (p.school !== account.school || p.schoolStatus !== account.schoolStatus || p.dept !== account.dept || p.nickname !== account.nickname || p.ranking !== account.ranking) {
+    if (p.school !== account.school || p.schoolStatus !== account.schoolStatus || p.dept !== account.dept || p.nickname !== account.nickname || p.ranking !== account.ranking || p.hasPassword !== account.hasPassword) {
       saveAccount({ ...account, ...p });
     }
   } catch (e) {
@@ -264,19 +265,23 @@ async function loadLeague() {
   if (!account) return;
   const q = new URLSearchParams({ date: dateKey(), userId: account.userId });
   try {
-    const j = await api('/api/league?' + q);
+    const [j, m] = await Promise.all([api('/api/league?' + q), api('/api/league?period=month&' + q).catch(() => null)]);
     LG = { ...j, online: true, fetchedAt: Date.now() };
+    LGM = m ? { ...m, online: true, fetchedAt: Date.now() } : null;
     if (j.me && (j.me.schoolStatus !== account.schoolStatus || j.me.school !== account.school)) saveAccount({ ...account, school: j.me.school, schoolStatus: j.me.schoolStatus });
   } catch {}
 }
+/** expired: 서버가 토큰을 받아 주지 않음 (다른 기기에서 로그인했거나 로그아웃됨) */
 function logout(expired) {
+  if (!expired && account) api('/api/logout', { userId: account.userId, token: account.token }).catch(() => {});
+  if (timer.running) { timer.running = false; saveTimer(); }
   saveAccount(null);
   serverDays = {};
   LG = null;
-  if (expired) toast('계정 정보가 없어서 처음 화면으로 돌아왔어요');
+  LGM = null;
+  if (expired) toast('다른 곳에서 로그인해서 이 기기는 로그아웃됐어요', 4000);
   boot();
 }
-const loginCode = () => btoa(unescape(encodeURIComponent(JSON.stringify({ u: account.userId, t: account.token })))).replace(/=+$/, '');
 
 // ---------- 화면 ----------
 let view = 'study';
@@ -285,6 +290,7 @@ function header() {
   const top = $('#top');
   top.hidden = !account;
   if (!account) return;
+  $('#logoutTop').onclick = () => { if (confirm('로그아웃할까요?')) { stop(); logout(); } };
   $('#who').innerHTML = `<span class="av">${esc(account.nickname[0])}</span><b>${esc(account.nickname)}</b><span class="muted">· ${esc(account.school)}${account.dept ? ' ' + esc(account.dept) : ''}</span>`;
   $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.v === view));
   document.title = ({ study: '공부하기', settings: '설정', ...VIEW_TITLES })[view] + ' · BUILD 대학교';
@@ -294,6 +300,7 @@ function dashData() {
     ST: { profile: account, settings: { goalMin: settings.goalMin, semesterStart: settings.semesterStart, ranking: account.ranking !== false }, days: allDays() },
     S: { state: stateNow(), comboSec: comboNow() },
     LG,
+    LGM,
   };
 }
 
@@ -468,13 +475,16 @@ function viewJoin() {
         <div class="row2">${schoolField()}
           <div class="field"><label for="dept">학과 <span class="hint" style="font-weight:400">(선택)</span></label><input class="input" id="dept" list="depts" placeholder="비워 둬도 돼요"><datalist id="depts">${DEPTS.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></div>
         </div>
-        <div class="field"><label for="nick">닉네임</label><input class="input" id="nick" maxlength="12" placeholder="랭킹에 보일 이름"><span class="hint">실명 대신 닉네임만 공개돼요.</span></div>
+        <div class="row2">
+          <div class="field"><label for="nick">이름 (닉네임)</label><input class="input" id="nick" maxlength="12" placeholder="랭킹에 보일 이름" autocomplete="username"><span class="hint">로그인할 때 써요. 실명 대신 닉네임으로.</span></div>
+          <div class="field"><label for="pw">비밀번호</label><input class="input" id="pw" type="password" minlength="4" maxlength="32" placeholder="4자 이상" autocomplete="new-password"><span class="hint">숫자만 4자리여도 돼요.</span></div>
+        </div>
         <div class="consent">
           <label><input type="checkbox" id="agree"><span><b>[필수]</b> <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a>을 읽었고, 개인정보 수집·이용과 국외 보관(일본·싱가포르)에 동의해요.</span></label>
           <label><input type="checkbox" id="age14"><span><b>[필수]</b> 만 14세 이상이에요.</span></label>
         </div>
         <div class="err" id="err" role="alert"></div>
-        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><button class="btn go" type="submit" id="joinBtn">가입하고 공부 시작</button><button type="button" class="linkbtn" id="loginBtn">이미 계정이 있어요 (로그인 코드)</button></div>
+        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><button class="btn go" type="submit" id="joinBtn">가입하고 공부 시작</button><button type="button" class="linkbtn" id="loginBtn">이미 계정이 있어요 (로그인)</button></div>
       </form>
       <aside class="card side">
         <div class="feat"><span class="n">1</span><div><b>순공 시간 = 학점</b>주 25시간이면 시간 점수 만점. 딴짓으로 탭을 벗어나면 집중도 점수가 깎여요.</div></div>
@@ -493,38 +503,49 @@ function viewJoin() {
     const nickname = $('#nick').value.trim();
     const dept = $('#dept').value.trim();
     if (!school) { picker.focus(); return ($('#err').textContent = "학교를 목록에서 골라 주세요. 없으면 '등록 요청하기'를 눌러요."); }
-    if (!nickname) return ($('#err').textContent = '닉네임을 적어 주세요.');
+    if (!nickname) return ($('#err').textContent = '이름을 적어 주세요.');
+    const password = $('#pw').value;
+    if (password.length < 4) return ($('#err').textContent = '비밀번호는 4자 이상으로 정해 주세요.');
     if (!$('#agree').checked) return ($('#err').textContent = '개인정보 처리방침에 동의해야 가입할 수 있어요.');
     if (!$('#age14').checked) return ($('#err').textContent = '만 14세 미만은 가입할 수 없어요.');
     $('#joinBtn').disabled = true;
     try {
-      const r = await api('/api/register', { school, dept, nickname, agree: true, age14: true });
+      const r = await api('/api/register', { school, dept, nickname, password, agree: true, age14: true });
       saveAccount({ userId: r.userId, token: r.token, school: r.school, schoolStatus: r.schoolStatus, dept, nickname, ranking: true });
       await boot();
       start();
       toast('가입 완료! 공부를 시작했어요');
     } catch (err) {
-      $('#err').textContent = '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
+      $('#err').textContent = err.status === 409 ? '이미 쓰고 있는 이름이에요. 다른 이름을 골라 주세요.' : err.status === 429 ? '가입 요청이 너무 많아요. 잠시 뒤에 다시 해 주세요.' : err.status === 400 ? '입력한 내용을 다시 확인해 주세요.' : '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
       $('#joinBtn').disabled = false;
     }
   };
 }
 
 function showLogin() {
-  const m = modal('<h2>로그인 코드</h2><p>다른 기기의 설정 › 다른 기기에서 쓰기에 있는 코드를 붙여 넣어요.</p><input class="input" id="codeIn" placeholder="로그인 코드"><div class="err" id="codeErr"></div><button class="btn" id="codeGo">로그인</button><button class="btn line" id="codeX">닫기</button>');
-  $('#codeX', m).onclick = () => modal(null);
-  $('#codeGo', m).onclick = async () => {
+  const m = modal(`<h2>로그인</h2><p>가입할 때 정한 이름과 비밀번호를 넣어요. 다른 컴퓨터에서 로그인하면 이전 컴퓨터는 자동으로 로그아웃돼요.</p>
+    <form class="login-form" id="loginForm">
+      <input class="input" id="lgName" placeholder="이름 (닉네임)" maxlength="12" autocomplete="username">
+      <input class="input" id="lgPw" type="password" placeholder="비밀번호" maxlength="32" autocomplete="current-password">
+      <div class="err" id="lgErr" role="alert"></div>
+      <div class="row"><button class="btn" type="submit" id="lgGo">로그인</button><button class="btn line" type="button" id="lgX">닫기</button></div>
+    </form>`);
+  $('#lgX', m).onclick = () => modal(null);
+  $('#lgName', m).focus();
+  $('#loginForm', m).onsubmit = async (e) => {
+    e.preventDefault();
+    const nickname = $('#lgName', m).value.trim(), password = $('#lgPw', m).value;
+    if (!nickname || !password) return ($('#lgErr', m).textContent = '이름과 비밀번호를 넣어 주세요.');
+    $('#lgGo', m).disabled = true;
     try {
-      const raw = $('#codeIn', m).value.trim();
-      const { u, t } = JSON.parse(decodeURIComponent(escape(atob(raw))));
-      const r = await api('/api/me', { userId: u, token: t });
-      saveAccount({ ...r.profile, userId: u, token: t });
-      serverDays = r.days || {};
+      const r = await api('/api/login', { nickname, password });
+      saveAccount({ userId: r.userId, token: r.token, school: r.school, schoolStatus: r.schoolStatus, dept: r.dept, nickname: r.nickname, ranking: r.ranking });
       modal(null);
-      boot();
-      toast(`${r.profile.nickname}님, 다시 오셨네요`);
-    } catch {
-      $('#codeErr', m).textContent = '코드를 확인해 주세요.';
+      await boot();
+      toast(`${r.nickname}님, 다시 오셨네요`);
+    } catch (err) {
+      $('#lgErr', m).textContent = err.status === 429 ? '여러 번 틀려서 잠시 잠갔어요. 5분 뒤에 다시 해 주세요.' : err.status === 401 ? '이름 또는 비밀번호가 맞지 않아요.' : '서버에 연결하지 못했어요.';
+      $('#lgGo', m).disabled = false;
     }
   };
 }
@@ -559,13 +580,17 @@ function viewSettings() {
       <div class="row"><div><b>${extLinked() ? '연결됨 · 탭 자동 판별 중' : ext.present ? '설치됨 · 다른 계정과 연결' : '설치 안 됨'}</b><span class="hint">설치하면 다른 탭에서 하는 공부도 자동으로 판별해서 잽니다. 이 사이트를 열면 같은 계정으로 자동 연결돼요.</span></div>${extLinked() ? '' : ext.present ? '<button class="btn line" id="linkExt2">이 계정으로 연결</button>' : '<button class="btn line" id="howExt2">설치 방법</button>'}</div>
     </section>
     <section class="card sec">
-      <h2>다른 기기에서 쓰기</h2>
-      <p class="hint" style="font-size:14px;margin:4px 0 12px">다른 컴퓨터에서 '이미 계정이 있어요'를 누르고 이 코드를 붙여 넣으면 같은 계정으로 이어져요. 남에게 보여주지 마세요.</p>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn line" id="showCode">로그인 코드 보기</button><span id="codeBox" style="flex:1;min-width:200px"></span></div>
+      <h2>비밀번호</h2>
+      <p class="hint" style="font-size:14px;margin:4px 0 12px">로그인은 이름 + 비밀번호로 해요. 한 번에 한 컴퓨터에서만 로그인돼요.</p>
+      <form class="login-form" id="pwForm" style="max-width:420px">
+        ${account.hasPassword === false ? '' : '<input class="input" id="pwCur" type="password" placeholder="지금 비밀번호" autocomplete="current-password">'}
+        <input class="input" id="pwNew" type="password" placeholder="새 비밀번호 (4자 이상, 숫자만도 돼요)" maxlength="32" autocomplete="new-password">
+        <div class="row"><button class="btn line" type="submit">${account.hasPassword === false ? '비밀번호 정하기' : '비밀번호 바꾸기'}</button></div>
+      </form>
     </section>
     <section class="card sec">
       <h2>계정</h2>
-      <div class="row"><span class="hint" style="font-size:14px">이 브라우저에서만 로그아웃해요. 로그인 코드가 있으면 다시 들어올 수 있어요.</span><button class="btn line" id="logout">로그아웃</button></div>
+      <div class="row"><span class="hint" style="font-size:14px">로그아웃해도 기록은 서버에 남아요. 이름과 비밀번호로 다시 로그인하면 이어져요.</span><button class="btn line" id="logout">로그아웃</button></div>
       <div class="row"><span class="hint" style="font-size:14px">계정을 지우면 서버의 학점·순공 기록이 모두 지워지고 되돌릴 수 없어요. 마지막으로 쓴 날부터 1년이 지나도 자동으로 지워져요. <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></span><button class="btn danger" id="del">계정 삭제</button></div>
     </section>
   </div>`;
@@ -581,7 +606,7 @@ function viewSettings() {
       await loadLeague();
       toast(r.schoolStatus === 'ok' ? `${r.school}로 저장했어요` : `'${r.school}' 등록을 요청했어요`);
       render();
-    } catch { toast('저장하지 못했어요'); }
+    } catch (err) { toast(err.status === 409 ? '이미 쓰고 있는 이름이에요' : '저장하지 못했어요'); }
   };
   $('#rankSw').onclick = async () => {
     const ranking = account.ranking === false;
@@ -593,8 +618,18 @@ function viewSettings() {
   $$('#themeSeg button').forEach((b) => (b.onclick = () => { window.BuildTheme.set(b.dataset.t); render(); }));
   if ($('#linkExt2')) $('#linkExt2').onclick = () => postExt('link', { account });
   if ($('#howExt2')) $('#howExt2').onclick = showExtGuide;
-  $('#showCode').onclick = () => { $('#codeBox').innerHTML = `<div class="code">${loginCode()}</div>`; };
-  $('#logout').onclick = () => { if (confirm('로그아웃할까요? 로그인 코드를 저장해 두지 않았다면 다시 들어올 수 없어요.')) { stop(); logout(); } };
+  $('#pwForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const password = $('#pwNew').value;
+    if (password.length < 4) return toast('새 비밀번호는 4자 이상으로 정해 주세요');
+    try {
+      await api('/api/password', { userId: account.userId, token: account.token, current: $('#pwCur')?.value, password });
+      saveAccount({ ...account, hasPassword: true });
+      toast('비밀번호를 저장했어요');
+      render();
+    } catch (err) { toast(err.status === 403 ? '지금 비밀번호가 맞지 않아요' : '저장하지 못했어요'); }
+  };
+  $('#logout').onclick = () => { if (confirm('로그아웃할까요?')) { stop(); logout(); } };
   $('#del').onclick = async () => {
     if (!confirm('계정과 서버 기록을 모두 지울까요? 되돌릴 수 없어요.')) return;
     try { await api('/api/delete', { userId: account.userId, token: account.token }); } catch {}
@@ -630,6 +665,8 @@ dash = createDash({
   settingsHref: '#settings',
   startLabel: '공부 시작하고 참전하기',
   comboHint: '25분 연속 공부',
+  period: settings.period,                                                //대항전 하루/한 달 (마지막으로 고른 것)
+  onPeriod: (p) => { settings.period = p; saveSettings(); },
   onStart: () => { start(); location.hash = '#study'; },
 });
 document.addEventListener('themechange', () => { if (view === 'settings') render(); });

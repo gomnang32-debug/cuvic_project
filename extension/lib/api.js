@@ -15,7 +15,10 @@ async function call(base, path, opts = {}) {
       signal: ctrl.signal,
       headers: { 'content-type': 'application/json' },
     });
-    if (!res.ok) throw new Error(path + ' ' + res.status);
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      throw Object.assign(new Error(j.message || path + ' ' + res.status), { status: res.status });
+    }
     return await res.json();
   } finally {
     clearTimeout(timer);
@@ -25,8 +28,11 @@ async function call(base, path, opts = {}) {
 export async function register(st, profile) {
   try {
     const r = await call(st.settings.serverUrl, '/api/register', { method: 'POST', body: JSON.stringify(profile) });
-    return { ...profile, school: r.school || profile.school, schoolStatus: r.schoolStatus || localStatus(profile), userId: r.userId, token: r.token, online: true };
-  } catch {
+    const { password, ...p } = profile;                               //비밀번호는 저장하지 않음
+    return { ...p, school: r.school || p.school, schoolStatus: r.schoolStatus || localStatus(p), userId: r.userId, token: r.token, online: true };
+  } catch (e) {
+    if (e.status && e.status < 500) throw e;                          //이름 중복·입력 오류는 화면에 보여 줌 (서버가 꺼져 있을 때만 오프라인으로)
+    delete profile.password;
     const school = resolveSchool(profile.school) || profile.school;
     return { ...profile, school, schoolStatus: localStatus({ school }), userId: 'local-' + crypto.randomUUID(), token: null, online: false };
   }
@@ -64,16 +70,8 @@ export async function fetchMe(st) {
 export async function heartbeat(st, studying) {
   const p = st.profile;
   if (!p) return false;
-  if (!p.token) {
-    // 오프라인 가입 상태면 서버에 다시 가입 시도
-    try {
-      const r = await call(st.settings.serverUrl, '/api/register', { method: 'POST', body: JSON.stringify(p) });
-      p.userId = r.userId;
-      p.token = r.token;
-    } catch {
-      return false;
-    }
-  }
+  //오프라인으로 시작한 계정은 비밀번호가 없어 서버에 자동 가입하지 않음 → 사이트에서 가입·로그인하면 그 계정으로 연결됨
+  if (!p.token) return false;
   const date = dateKey();
   const d = st.days[date] || { focusSec: 0, combos: 0, distractions: 0 };
   try {
@@ -84,6 +82,17 @@ export async function heartbeat(st, studying) {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** 한 달 리그 (서버에 연결됐을 때만) */
+export async function getMonthLeague(st) {
+  const p = st.profile || {};
+  const q = new URLSearchParams({ period: 'month', date: dateKey(), school: p.school || '', dept: p.dept || '', userId: p.userId || '' });
+  try {
+    return { ...(await call(st.settings.serverUrl, '/api/league?' + q)), online: true, fetchedAt: Date.now() };
+  } catch {
+    return null;
   }
 }
 
