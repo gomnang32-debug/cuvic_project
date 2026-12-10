@@ -150,3 +150,11 @@ test('시드 사용자: 오늘 기록도 시작하자마자 Supabase에 저장�
     await s.stop();
   }
 });
+
+test('Supabase 주소만 있고 비밀 키가 비어 있으면 파일에 몰래 저장하지 않고 시작을 멈춤', async () => {
+  const { openStore } = await import('../server/store.js');
+  await assert.rejects(
+    openStore({ dataDir: '/tmp/build-nokey', env: { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SECRET_KEY: '' }, log: { error() {} } }),
+    /SUPABASE_SECRET_KEY가 비어 있어요/,
+  );
+});

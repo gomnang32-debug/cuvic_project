@@ -24,7 +24,7 @@ async function openAndJoin(nick) {
     document.hasFocus = () => window.__focus;
   });
   await page.clock.install();
-  await page.goto(srv.url);
+  await page.goto(srv.url + '/#join');                                   //첫 화면은 게스트 대항전이라 가입 화면으로 바로 감
   await page.fill('#school', '충북대');
   await page.press('#school', 'Tab'); // 칸을 벗어나면 공식 이름으로 바뀜
   await page.fill('#nick', nick);
@@ -32,6 +32,9 @@ async function openAndJoin(nick) {
   await page.check('#agree');
   await page.check('#age14');
   await page.click('#joinBtn');
+  //가입하면 대항전 화면으로 가고, 그 아래 '오늘의 공부'에서 공부가 시작된 게 보임
+  await page.waitForFunction(() => document.querySelector('#mGo')?.textContent === '공부 멈추기');
+  await page.evaluate(() => (location.hash = '#study'));
   await page.waitForFunction(() => document.querySelector('#go')?.textContent === '공부 멈추기');
   return page;
 }
@@ -145,7 +148,7 @@ test('FR4 웹 타이머: 자리 확인 창에 늦게 답해도 탭 이탈로 세
 
 test('가입: 개인정보 처리방침 동의·만 14세 확인 없이는 가입되지 않음', async () => {
   const page = await browser.newPage();
-  await page.goto(srv.url + '/');
+  await page.goto(srv.url + '/#join');
   await page.fill('#school', '충북대');
   await page.press('#school', 'Tab');
   await page.fill('#nick', '동의안함');
@@ -181,6 +184,8 @@ test('로그인: 상단 로그아웃 → 이름+비밀번호로 다시 로그인
   const page = await openAndJoin('재로그인');
   page.on('dialog', (d) => d.accept());
   await page.click('#logoutTop');
+  await page.waitForSelector('#joinTop:not([hidden])');                  //로그아웃하면 게스트로 돌아감
+  await page.click('#joinTop');
   await page.waitForSelector('#joinBtn');
   await page.click('#loginBtn');
   await page.fill('#lgName', '재로그인');
@@ -189,14 +194,14 @@ test('로그인: 상단 로그아웃 → 이름+비밀번호로 다시 로그인
   await page.waitForFunction(() => /맞지 않아요/.test(document.querySelector('#lgErr')?.textContent || ''));
   await page.fill('#lgPw', '1234');
   await page.click('#lgGo');
-  await page.waitForSelector('#top:not([hidden])');
+  await page.waitForSelector('#logoutTop:not([hidden])');
   const acc = await page.evaluate(() => JSON.parse(localStorage.getItem('build-account')));
   assert.equal(acc.nickname, '재로그인');
   //다른 기기에서 로그인 → 이 페이지는 다음 서버 요청에서 로그아웃됨
   const r = await fetch(srv.url + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nickname: '재로그인', password: '1234' }) });
   assert.equal(r.status, 200);
   await page.clock.runFor(61_000);
-  await page.waitForSelector('#joinBtn', { timeout: 5000 });
+  await page.waitForSelector('#joinTop:not([hidden])', { timeout: 5000 });
   assert.match(await page.textContent('#toast'), /다른 곳에서 로그인/);
   await page.close();
 });
@@ -217,5 +222,52 @@ test('FR7 웹 타이머: 이탈하면 그 시간대에 기록되고, 내 기록 
   assert.match(await page.textContent('.dlabel'), /이번 주 1회/);
   assert.equal(await page.locator('.dheat i').count(), 24);
   assert.match(await page.textContent('.dnote'), new RegExp(`${hourAtLeave}시`));
+  await page.close();
+});
+
+test('게스트: 가입 없이 첫 화면(대항전)에서 공부 시작 → 기록·학점·이탈 그래프·캠퍼스가 이 브라우저에만 쌓임', async () => {
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    window.__focus = true;
+    document.hasFocus = () => window.__focus;
+  });
+  await page.clock.install();
+  const posted = [];
+  page.on('request', (r) => { if (r.method() === 'POST') posted.push(new URL(r.url()).pathname); });
+  await page.goto(srv.url + '/');
+  //첫 화면 = 대항전, 바로 아래 '오늘의 공부'
+  await page.waitForSelector('#hero');
+  await page.waitForSelector('#studySlot #mini');
+  assert.equal(await page.isVisible('#joinTop'), true, '게스트인데 가입 / 로그인 버튼이 없음');
+  assert.equal(await page.isVisible('#logoutTop'), false);
+  assert.equal(await page.locator('#who .av').count(), 0, '이름 옆 동그라미가 남아 있음');
+  assert.doesNotMatch(await page.textContent('#nav'), /LIVE/);
+  assert.doesNotMatch(await page.textContent('.hero .tagl'), /LIVE/);
+  assert.equal(await page.isVisible('#joinNow'), true, '대항전에 가입 안내가 없음');
+  await page.click('#mGo');
+  await page.waitForFunction(() => document.querySelector('#mGo')?.textContent === '공부 멈추기');
+  await page.clock.runFor(20_000);
+  assert.match(await page.textContent('#mT'), /^00:00:(1[5-9]|2\d)/);
+  await leave(page);
+  await page.clock.runFor(31_000);
+  await back(page);
+  await page.clock.runFor(35_000);
+  const d = await todayOf(page);
+  assert.ok(d.focusSec >= 40, `게스트 순공 ${d.focusSec}초`);
+  assert.equal(d.distractions, 1);
+  assert.equal(await page.evaluate(() => localStorage.getItem('build-account')), null);
+  assert.deepEqual(posted, [], `게스트인데 서버로 보냄: ${posted}`);
+  await page.evaluate(() => (location.hash = '#me'));
+  await page.waitForSelector('.dbars');
+  assert.match(await page.textContent('.dlabel'), /이번 주 1회/);
+  await page.evaluate(() => (location.hash = '#campus'));
+  await page.waitForSelector('.campus svg');
+  await page.evaluate(() => (location.hash = '#settings'));
+  await page.waitForSelector('#goJoin');
+  //가입 화면에서 둘러보기로 돌아갈 수 있음
+  await page.click('#goJoin');
+  await page.waitForSelector('#guestBtn');
+  await page.click('#guestBtn');
+  await page.waitForSelector('#hero');
   await page.close();
 });

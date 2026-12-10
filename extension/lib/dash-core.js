@@ -13,7 +13,7 @@ const RAMP = ['var(--soft)', 'var(--h1)', 'var(--h2)', 'var(--h3)', 'var(--h4)']
 export const VIEW_TITLES = { me: '내 기록', battle: '학교 대항전', campus: '내 캠퍼스' };
 
 /**
- * @param {{ root: HTMLElement, smashEl: HTMLElement, settingsHref: string, startLabel: string, comboHint: string, onStart: () => any }} opts
+ * @param {{ root: HTMLElement, smashEl: HTMLElement, settingsHref: string, startLabel: string, comboHint: string, onStart: () => any, onJoin?: () => any, studySlot?: boolean }} opts
  * 데이터: ST = { profile, settings: { goalMin, semesterStart, ranking }, days }, S = { state, comboSec }, LG = 리그
  */
 export function createDash(opts) {
@@ -177,9 +177,9 @@ export function createDash(opts) {
         <div class="foot">매일 0시에 새로 시작해요. 큰 학교가 유리하지 않도록 1인 평균도 함께 봐요. <a href="#battle">대항전 전체 보기 →</a></div>
       </div>
       <div class="panel">
-        <div class="ph"><h2>${esc(ST.profile.school)} 학과 랭킹</h2><span class="sub">1인 평균 순공</span></div>
-        ${ST.profile.dept ? '' : '<div class="pill" style="margin-bottom:14px">학과를 넣으면 우리 학과도 함께 겨뤄요 · <a href="${opts.settingsHref}" style="margin-left:4px">설정</a></div>'}
-        ${depts.length ? depts.map((d, i) => `<div class="dept"><div class="t"><span style="font-weight:${d.me ? 700 : 400}">${i + 1}. ${esc(d.name)}</span><b>${d.avgMin < 60 ? Math.round(d.avgMin) + '분' : (d.avgMin / 60).toFixed(1) + 'h'}</b></div><div class="b"><i style="width:${(d.avgMin / dmax) * 100}%;background:${d.me ? 'var(--blue)' : 'var(--blue-mid)'}"></i></div></div>`).join('') : '<div class="empty">아직 오늘 기록이 없어요.</div>'}
+        <div class="ph"><h2>${ST.profile.guest ? '학과 랭킹' : esc(ST.profile.school) + ' 학과 랭킹'}</h2><span class="sub">1인 평균 순공</span></div>
+        ${ST.profile.guest ? '<div class="empty">가입하고 학교·학과를 고르면 우리 학교 학과끼리 겨뤄요.</div>' : ST.profile.dept ? '' : `<div class="pill" style="margin-bottom:14px">학과를 넣으면 우리 학과도 함께 겨뤄요 · <a href="${opts.settingsHref}" style="margin-left:4px">설정</a></div>`}
+        ${ST.profile.guest ? '' : depts.length ? depts.map((d, i) => `<div class="dept"><div class="t"><span style="font-weight:${d.me ? 700 : 400}">${i + 1}. ${esc(d.name)}</span><b>${d.avgMin < 60 ? Math.round(d.avgMin) + '분' : (d.avgMin / 60).toFixed(1) + 'h'}</b></div><div class="b"><i style="width:${(d.avgMin / dmax) * 100}%;background:${d.me ? 'var(--blue)' : 'var(--blue-mid)'}"></i></div></div>`).join('') : '<div class="empty">아직 오늘 기록이 없어요.</div>'}
       </div>
     </div>`;
   }
@@ -211,6 +211,7 @@ export function createDash(opts) {
     const myPts = isMonth() ? myMonthPts() : userScore(today.focusSec, today.combos);
     const share = me && me.live > 0 ? (myPts / me.live) * 100 : 0;
     const comboPct = Math.min(100, ((S.comboSec || 0) / 1500) * 100);
+    const guest = !!ST.profile.guest;                                     //가입 안 한 게스트 (대항전은 구경만)
 
     // 벽돌: 격차를 24칸으로 나눔. 상대가 바뀌면 다시 쌓음.
     let wall = '', gapTxt = '', eta = '';
@@ -254,7 +255,7 @@ export function createDash(opts) {
     <div class="hero" id="hero">
       ${LGmonth ? `<div class="pswitch" role="tablist" aria-label="대항전 기간"><button role="tab" data-period="day" aria-selected="${!isMonth()}" class="${isMonth() ? '' : 'on'}">하루</button><button role="tab" data-period="month" aria-selected="${isMonth()}" class="${isMonth() ? 'on' : ''}">한 달</button></div>` : ''}
       <div style="position:relative;z-index:1">
-        <span class="tagl"><span class="dot live" style="background:#F97316;color:#F97316;width:8px;height:8px"></span>LIVE · ${isMonth() ? `${Number(LG.month.slice(5))}월 학교 대항전` : '오늘의 학교 대항전'}</span>
+        <span class="tagl"><span class="dot live" style="background:#F97316;color:#F97316;width:8px;height:8px"></span>${isMonth() ? `${Number(LG.month.slice(5))}월 학교 대항전` : '오늘의 학교 대항전'}</span>
         <h1>공부한 만큼, <em>학교 점수가 올라요</em></h1>
         <div class="sub">${isMonth() ? '한 달 동안 매일의 점수가 쌓여요. 매달 1일 0시에 새 판이 열려요.' : '순공 1분이 우리 학교 1점. 매일 0시에 새 판이 열려요.'}</div>
         ${!me && ST.profile.schoolStatus && ST.profile.schoolStatus !== 'ok' ? `<div class="box" style="margin-top:18px"><div class="lbl">${ST.profile.schoolStatus === 'rejected' ? '등록이 거절된 학교' : '학교 등록 대기 중'}</div><div style="font-size:22px;font-weight:700;margin:4px 0">${esc(ST.profile.school)}</div><div class="lbl">${ST.profile.schoolStatus === 'rejected' ? '설정 › 랭킹·계정에서 목록에 있는 학교를 다시 골라 주세요.' : '목록에 없는 학교라 승인되면 대항전 점수에 더해져요. 같은 학교 학생 3명이 가입하면 자동 승인돼요. 그동안 공부 기록과 학점은 그대로 쌓여요.'}</div></div>` : ''}
@@ -263,16 +264,22 @@ export function createDash(opts) {
       </div>
       <div class="right">
         <div class="box"><div class="lbl">${isMonth() ? '이번 달 판 마감까지' : '오늘 판 마감까지'}</div><div class="cd" id="cd">--:--:--</div></div>
-        <div class="box">
+        ${guest ? `<div class="box">
+          <div class="lbl">게스트로 구경 중</div>
+          <div style="font-size:18px;font-weight:700;margin:6px 0 4px">가입하면 내 순공이 우리 학교 점수가 돼요</div>
+          <div class="lbl">지금 기록은 이 브라우저에만 저장돼요.</div>
+          <button class="btn" id="joinNow" style="margin-top:12px;background:var(--yellow);color:var(--on-yellow);width:100%">가입하고 참전하기</button>
+        </div>` : `<div class="box">
           <div class="lbl">${isMonth() ? '이번 달 내 기여' : '내 기여'} · ${esc(ST.profile.nickname)}</div>
           <div style="display:flex;align-items:baseline;gap:10px;margin-top:4px"><span class="cd" style="color:var(--yellow)" id="myPts">${fmtNum(myPts)}점</span><span class="lbl">${me ? `우리 학교 점수의 ${share.toFixed(2)}%` : '학교 승인 후 더해져요'}</span></div>
           <div class="lbl" style="margin-top:8px">다음 콤보(+5점)까지 ${S.state === 'study' ? `${25 - Math.floor((S.comboSec || 0) / 60)}분` : opts.comboHint}</div>
           <div class="bar"><i style="width:${comboPct}%"></i></div>
           ${S.state === 'study' ? '' : `<button class="btn" id="startNow" style="margin-top:12px;background:var(--yellow);color:var(--on-yellow);width:100%">${opts.startLabel}</button>`}
           ${ST.settings.ranking ? '' : '<div class="lbl" style="margin-top:8px;color:#FDBA74">랭킹 참여가 꺼져 있어 내 점수가 학교에 더해지지 않아요.</div>'}
-        </div>
+        </div>`}
       </div>
     </div>
+    ${opts.studySlot ? '<div id="studySlot"></div>' : ''}
 
     <div class="panel" style="margin-bottom:16px">
       <div class="ph"><h2>${rival ? '다음에 부술 벽' : me ? '정상 방어전' : '학교 대항전'}</h2>${onlineBadge()}</div>
@@ -281,7 +288,7 @@ export function createDash(opts) {
         <div><div class="wall" id="wall">${wall}</div>${gapTxt}</div>
         <div class="side r">${rival ? `<span class="lbl">${rival.rank}위</span><span class="nm">${esc(rival.name)}</span><span class="sc" data-live="${esc(rival.name)}" data-by="score">${fmtNum(rival.live)}</span><span class="lbl">공부 중 ${fmtNum(rival.studying)}명</span>` : '<span class="nm">1위</span><span class="lbl">지금은 우리가 맨 위</span>'}</div>
       </div>
-      <div class="eta">${eta}</div>` : `<div class="empty">${ST.profile.schoolStatus && ST.profile.schoolStatus !== 'ok' ? '학교가 승인되면 여기서 바로 위 학교와 겨뤄요.' : '소속을 설정하면 대항전에 참여해요.'}</div>`}
+      <div class="eta">${eta}</div>` : `<div class="empty">${guest ? '가입하고 학교를 고르면 여기서 바로 위 학교와 겨뤄요.' : ST.profile.schoolStatus && ST.profile.schoolStatus !== 'ok' ? '학교가 승인되면 여기서 바로 위 학교와 겨뤄요.' : '소속을 설정하면 대항전에 참여해요.'}</div>`}
     </div>
 
     <div class="grid2">
@@ -292,8 +299,8 @@ export function createDash(opts) {
       </div>
       <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
         <div class="panel">
-          <div class="ph"><h2>${esc(ST.profile.school)} 기여 TOP</h2><span class="sub">오늘 점수</span></div>
-          <div class="users">${users.length ? users.slice(0, 6).map((u, i) => `<div class="u ${u.me ? 'me' : ''}"><span class="n">${i + 1}</span><span>${esc(u.nickname)} <span class="sub">${esc(u.dept)}</span>${u.me ? ' <span class="tag">나</span>' : ''}</span><span class="v">${fmtNum(u.score)}</span></div>`).join('') : '<div class="empty">아직 기여한 사람이 없어요. 첫 점수를 올려 보세요.</div>'}</div>
+          <div class="ph"><h2>${guest ? '우리 학교' : esc(ST.profile.school)} 기여 TOP</h2><span class="sub">오늘 점수</span></div>
+          <div class="users">${guest ? '<div class="empty">가입하면 우리 학교에서 누가 많이 기여했는지 보여요.</div>' : users.length ? users.slice(0, 6).map((u, i) => `<div class="u ${u.me ? 'me' : ''}"><span class="n">${i + 1}</span><span>${esc(u.nickname)} <span class="sub">${esc(u.dept)}</span>${u.me ? ' <span class="tag">나</span>' : ''}</span><span class="v">${fmtNum(u.score)}</span></div>`).join('') : '<div class="empty">아직 기여한 사람이 없어요. 첫 점수를 올려 보세요.</div>'}</div>
         </div>
         <div class="panel">
           <div class="ph"><h2>실시간 소식</h2></div>
@@ -380,6 +387,8 @@ export function createDash(opts) {
     }));
     const start = $('#startNow', opts.root);
     if (start) start.onclick = () => opts.onStart();
+    const join = $('#joinNow', opts.root);
+    if (join) join.onclick = () => opts.onJoin?.();
     tick();
   }
 

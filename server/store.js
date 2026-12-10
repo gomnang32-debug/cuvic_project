@@ -153,6 +153,10 @@ function supabaseStore(url, key) {
  * 서버가 꺼질 때(SIGTERM·SIGINT, Render 재배포 포함) 남은 변경을 마저 저장하고 끝낸다.
  */
 export async function openStore({ dataDir, reset = false, env = process.env, log = console }) {
+  //Supabase 주소만 있고 비밀 키가 비어 있으면 조용히 파일에 저장하지 않고 멈춤 (가입해도 Supabase에 안 보이는 문제 방지)
+  if (env.SUPABASE_URL && !env.SUPABASE_SECRET_KEY) {
+    throw new Error('SUPABASE_URL은 있는데 SUPABASE_SECRET_KEY가 비어 있어요. server/.env 의 SUPABASE_SECRET_KEY= 뒤에 Supabase › Project Settings › API Keys 의 secret 키를 붙여 넣으세요. (파일에 저장하려면 SUPABASE_URL 줄을 지우세요)');
+  }
   const backend = env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
     ? supabaseStore(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
     : fileStore(path.join(dataDir, 'db.json'));

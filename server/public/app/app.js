@@ -58,7 +58,7 @@ const saveTimer = () => LS.set(K.timer, { running: timer.running, comboSec: time
 
 // ---------- 확장 프로그램 연결 ----------
 function postExt(type, data = {}) { window.postMessage({ source: 'build-site', type, ...data }, location.origin); }
-const extLinked = () => ext.present && ext.status?.profile?.userId === account?.userId && Date.now() - ext.at < 8000;
+const extLinked = () => !!account && ext.present && ext.status?.profile?.userId === account?.userId && Date.now() - ext.at < 8000;
 window.addEventListener('message', (e) => {
   if (e.source !== window || e.data?.source !== 'build-ext') return;
   const m = e.data;
@@ -158,7 +158,7 @@ function loop() {
   const keep = (settings.checkMin + 6) * 60 * 1000; // 자리 확인(25분) + 답 기다림(5분)보다 조금 길게
   if (timer.recent.length && now - timer.recent[0][0] > keep) timer.recent = timer.recent.filter((x) => now - x[0] < keep);
   if (view === 'study') updateStudy();
-  else if (dash) dash.tick();
+  else if (dash) { dash.tick(); if (view === 'battle') updateMini(); }
 }
 
 // 자리 확인: 입력이 오래 없으면 물어봄 (책으로 공부 중이면 '계속')
@@ -263,13 +263,13 @@ async function loadMe() {
   }
 }
 async function loadLeague() {
-  if (!account) return;
-  const q = new URLSearchParams({ date: dateKey(), userId: account.userId });
+  const q = new URLSearchParams({ date: dateKey() });
+  if (account) q.set('userId', account.userId);                          //게스트는 순위만 구경
   try {
     const [j, m] = await Promise.all([api('/api/league?' + q), api('/api/league?period=month&' + q).catch(() => null)]);
     LG = { ...j, online: true, fetchedAt: Date.now() };
     LGM = m ? { ...m, online: true, fetchedAt: Date.now() } : null;
-    if (j.me && (j.me.schoolStatus !== account.schoolStatus || j.me.school !== account.school)) saveAccount({ ...account, school: j.me.school, schoolStatus: j.me.schoolStatus });
+    if (account && j.me && (j.me.schoolStatus !== account.schoolStatus || j.me.school !== account.school)) saveAccount({ ...account, school: j.me.school, schoolStatus: j.me.schoolStatus });
   } catch {}
 }
 /** expired: 서버가 토큰을 받아 주지 않음 (다른 기기에서 로그인했거나 로그아웃됨) */
@@ -281,6 +281,7 @@ function logout(expired) {
   LG = null;
   LGM = null;
   if (expired) toast('다른 곳에서 로그인해서 이 기기는 로그아웃됐어요', 4000);
+  if (view === 'settings') history.replaceState(null, '', '#battle');    //로그아웃하면 게스트로 대항전
   boot();
 }
 
@@ -288,17 +289,21 @@ function logout(expired) {
 let view = 'study';
 let dash = null;
 function header() {
-  const top = $('#top');
-  top.hidden = !account;
-  if (!account) return;
+  $('#top').hidden = view === 'join';                                    //가입 화면은 자체 로고가 있음
+  $('#logoutTop').hidden = !account;
+  $('#joinTop').hidden = !!account;
   $('#logoutTop').onclick = () => { if (confirm('로그아웃할까요?')) { stop(); logout(); } };
-  $('#who').innerHTML = `<span class="av">${esc(account.nickname[0])}</span><b>${esc(account.nickname)}</b><span class="muted">· ${esc(account.school)}${account.dept ? ' ' + esc(account.dept) : ''}</span>`;
+  $('#joinTop').onclick = () => { location.hash = '#join'; };
+  $('#who').innerHTML = account
+    ? `<b>${esc(account.nickname)}</b><span class="muted">· ${esc(account.school)}${account.dept ? ' ' + esc(account.dept) : ''}</span>`
+    : '<b>게스트</b><span class="muted">· 기록은 이 브라우저에만 저장돼요</span>';
   $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.v === view));
-  document.title = ({ study: '공부하기', settings: '설정', ...VIEW_TITLES })[view] + ' · BUILD 대학교';
+  if (view !== 'join') document.title = ({ study: '공부하기', settings: '설정', ...VIEW_TITLES })[view] + ' · BUILD 대학교';
 }
+const GUEST = { guest: true, nickname: '게스트', school: '', dept: '' };   //가입 전 프로필 자리
 function dashData() {
   return {
-    ST: { profile: account, settings: { goalMin: settings.goalMin, semesterStart: settings.semesterStart, ranking: account.ranking !== false }, days: allDays() },
+    ST: { profile: account || GUEST, settings: { goalMin: settings.goalMin, semesterStart: settings.semesterStart, ranking: account ? account.ranking !== false : false }, days: allDays() },
     S: { state: stateNow(), comboSec: comboNow() },
     LG,
     LGM,
@@ -307,11 +312,12 @@ function dashData() {
 
 function render() {
   header();
-  if (!account) return viewJoin();
+  if (view === 'join') return viewJoin();
   if (view === 'study') return viewStudy();
   if (view === 'settings') return viewSettings();
   dash.setData(dashData());
   dash.render(view);
+  if (view === 'battle') renderMini();
 }
 
 const BANDS = {
@@ -327,7 +333,7 @@ const BANDS = {
 function viewStudy() {
   const now = ymd(); // 한국 날짜
   $('#view').innerHTML = `
-  <div class="h1row"><div><div class="sub">${now.m}월 ${now.d}일 · ${esc(account.school)}</div><div class="h1">오늘의 공부</div></div><div class="sub" id="modeNote"></div></div>
+  <div class="h1row"><div><div class="sub">${now.m}월 ${now.d}일 · ${account ? esc(account.school) : '게스트'}</div><div class="h1">오늘의 공부</div></div><div class="sub" id="modeNote"></div></div>
   <div class="study">
     <div class="card timer-card" id="tcard">
       <div class="chip-state" id="chip"></div>
@@ -367,7 +373,7 @@ function updateStudy(force) {
   $('#comboBar').style.width = Math.min(100, (c / COMBO) * 100) + '%';
   $('#comboTxt').textContent = `${Math.floor(c / 60)}/25분 · 오늘 ${d.combos}회`;
 
-  const sig = [st, linked, timer.running, ext.status?.tab?.title, LG?.fetchedAt, account.schoolStatus].join('|');
+  const sig = [st, linked, timer.running, ext.status?.tab?.title, LG?.fetchedAt, account?.schoolStatus].join('|');
   if (!force && sig === lastSig) return;
   lastSig = sig;
   let [label, color, bg] = BANDS[st] || BANDS.neutral;
@@ -388,7 +394,9 @@ function updateStudy(force) {
   const lg = LG ? ranked(LG.schools) : [];
   const me = lg.find((s) => s.me);
   const rival = me && me.rank > 1 ? lg[me.rank - 2] : null;
-  $('#rankCard').innerHTML = account.schoolStatus && account.schoolStatus !== 'ok'
+  $('#rankCard').innerHTML = !account
+    ? `<div class="lbl">학교 대항전</div><div style="font-size:20px;font-weight:700;margin:6px 0">게스트는 구경만 해요</div><div class="sub">${lg[0] ? `지금 1위 ${esc(lg[0].name)} · ` : ''}가입하면 내 순공이 우리 학교 점수가 돼요 →</div>`
+    : account.schoolStatus && account.schoolStatus !== 'ok'
     ? `<div class="lbl">우리 학교 오늘</div><div style="font-size:22px;font-weight:700;margin:6px 0">등록 대기</div><div class="sub">${esc(account.school)} · 승인되면 대항전 점수에 더해져요</div>`
     : me ? `<div class="lbl">우리 학교 오늘 · ${esc(me.name)}</div><div style="display:flex;align-items:baseline;gap:10px;margin:6px 0"><span class="r">${me.rank}위</span><span class="mono" style="font-weight:700;font-size:18px">${fmtNum(me.score)}점</span></div><div class="sub">${rival ? `위 ${esc(rival.name)}까지 ${fmtNum(rival.score - me.score)}점 · 대항전 보기 →` : '오늘 1위! 대항전 보기 →'}</div>`
       : '<div class="lbl">우리 학교 오늘</div><div class="sub" style="margin-top:8px">순위 불러오는 중…</div>';
@@ -397,10 +405,61 @@ function updateStudy(force) {
   const card = $('#extCard');
   card.classList.toggle('on', linked);
   if (linked) card.innerHTML = '<div class="lbl">확장 프로그램</div><div style="font-weight:700;margin:6px 0">연결됨 · 탭 자동 판별 중</div><div class="sub">공부 사이트 목록·AI 판별은 확장 프로그램 설정에서 바꿔요.</div>';
+  else if (!account) card.innerHTML = '<div class="lbl">탭 자동 판별 (선택)</div><div style="font-weight:700;margin:6px 0">확장 프로그램은 가입 후 연결돼요</div><div class="sub">게스트는 이 탭을 보고 있는 시간만 재요. 가입하면 확장 프로그램으로 다른 탭의 공부도 자동으로 잴 수 있어요.</div>';
   else if (ext.present && ext.status?.profile) card.innerHTML = `<div class="lbl">확장 프로그램</div><div style="font-weight:700;margin:6px 0">다른 계정과 연결돼 있어요</div><div class="sub" style="margin-bottom:10px">확장 프로그램: ${esc(ext.status.profile.nickname)} · ${esc(ext.status.profile.school)}</div><button class="btn line" id="linkExt">이 계정으로 연결하기</button>`;
   else card.innerHTML = '<div class="lbl">탭 자동 판별 (선택)</div><div style="font-weight:700;margin:6px 0">다른 탭에서 공부한다면</div><div class="sub" style="margin-bottom:10px">인강·PDF·백준처럼 다른 탭에서 공부하면 웹 타이머는 멈춰요. 확장 프로그램을 설치하면 공부 탭에 있는 시간만 자동으로 더해요.</div><button class="btn line" id="howExt">설치 방법</button>';
   if ($('#linkExt')) $('#linkExt').onclick = () => postExt('link', { account });
   if ($('#howExt')) $('#howExt').onclick = showExtGuide;
+}
+
+//대항전 화면 아래 '오늘의 공부' (지금 내가 공부하는 상태를 바로 보여 줌)
+function renderMini() {
+  const slot = $('#studySlot');
+  if (!slot) return;
+  slot.innerHTML = `
+  <div class="panel mini-study" id="mini">
+    <div class="ph"><h2>오늘의 공부</h2><span class="sub" id="mNote"></span></div>
+    <div class="mini-in">
+      <div class="mini-t"><div class="chip-state" id="mChip"></div><div class="big-timer" id="mT">00:00<small>:00</small></div></div>
+      <div class="mini-p">
+        <div class="prog"><div class="t"><span>하루 목표 ${dur(settings.goalMin * 60)}</span><span id="mGoalTxt"></span></div><div class="b"><i id="mGoalBar"></i></div></div>
+        <div class="prog combo"><div class="t"><span>25분 집중 콤보</span><span id="mComboTxt"></span></div><div class="b"><i id="mComboBar"></i></div></div>
+        <div class="mini-s" id="mStat"></div>
+      </div>
+      <div class="mini-b"><button class="btn go" id="mGo"></button><a class="linkbtn" href="#study">크게 보기 →</a></div>
+    </div>
+  </div>`;
+  $('#mGo').onclick = () => (stateNow() === 'off' ? start() : stop());
+  updateMini(true);
+}
+let miniSig = '';
+function updateMini(force) {
+  if (!$('#mT')) return;
+  const linked = extLinked();
+  const st = stateNow();
+  const d = allDays()[dateKey()] || emptyDay();
+  const extra = linked && st === 'study' ? (Date.now() - ext.at) / 1000 : 0;  //확장 프로그램 상태 이후 흐른 시간
+  const t = hms(d.focusSec + extra);
+  $('#mT').innerHTML = `${pad(t.h)}:${pad(t.m)}<small>:${pad(t.s)}</small>`;
+  const goal = settings.goalMin * 60;
+  $('#mGoalBar').style.width = Math.min(100, ((d.focusSec + extra) / goal) * 100) + '%';
+  $('#mGoalTxt').textContent = d.focusSec >= goal ? '달성!' : `${dur(goal - d.focusSec)} 남음`;
+  const c = comboNow() + extra;
+  $('#mComboBar').style.width = Math.min(100, (c / COMBO) * 100) + '%';
+  $('#mComboTxt').textContent = `${Math.floor(c / 60)}/25분`;
+  $('#mStat').textContent = `이탈 ${d.distractions}회 · 콤보 ${d.combos}회${account ? ` · 오늘 학교에 +${fmtNum(userScore(d.focusSec, d.combos))}점` : ''}`;
+  const tab = linked && ext.status.tab;
+  const sig = [st, linked, tab?.title, !!account].join('|');
+  if (!force && sig === miniSig) return;
+  miniSig = sig;
+  let [label, color, bg] = BANDS[st] || BANDS.neutral;
+  if (linked && st === 'neutral' && tab?.source === 'BUILD 사이트') [label, color, bg] = ['공부 모드 켜짐 · 공부할 탭으로 가면 재기 시작해요', 'var(--blue)', 'var(--card)'];
+  $('#mini').style.background = bg;
+  $('#mChip').innerHTML = `<span class="dot ${st === 'study' ? 'live' : ''}" style="background:${color};color:${color}"></span><span style="color:${color}">${label}</span>`;
+  const on = st !== 'off';
+  $('#mGo').textContent = on ? '공부 멈추기' : '공부 시작';
+  $('#mGo').classList.toggle('stop', on);
+  $('#mNote').textContent = linked ? (tab && on ? `지금 탭: ${tab.title || '브라우저'}` : '확장 프로그램으로 자동 판별 중') : account ? '웹 타이머 · 이 탭에 있는 시간만 재요' : '게스트 · 이 브라우저에만 저장돼요';
 }
 
 function showExtGuide() {
@@ -485,7 +544,7 @@ function viewJoin() {
           <label><input type="checkbox" id="age14"><span><b>[필수]</b> 만 14세 이상이에요.</span></label>
         </div>
         <div class="err" id="err" role="alert"></div>
-        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><button class="btn go" type="submit" id="joinBtn">가입하고 공부 시작</button><button type="button" class="linkbtn" id="loginBtn">이미 계정이 있어요 (로그인)</button></div>
+        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><button class="btn go" type="submit" id="joinBtn">가입하고 공부 시작</button><button type="button" class="linkbtn" id="loginBtn">이미 계정이 있어요 (로그인)</button><a class="linkbtn" href="#battle" id="guestBtn">가입 없이 둘러보기</a></div>
       </form>
       <aside class="card side">
         <div class="feat"><span class="n">1</span><div><b>순공 시간 = 학점</b>주 25시간이면 시간 점수 만점. 딴짓으로 탭을 벗어나면 집중도 점수가 깎여요.</div></div>
@@ -513,6 +572,7 @@ function viewJoin() {
     try {
       const r = await api('/api/register', { school, dept, nickname, password, agree: true, age14: true });
       saveAccount({ userId: r.userId, token: r.token, school: r.school, schoolStatus: r.schoolStatus, dept, nickname, ranking: true });
+      history.replaceState(null, '', '#battle');                         //가입 뒤 첫 화면은 대항전
       await boot();
       start();
       toast('가입 완료! 공부를 시작했어요');
@@ -542,6 +602,7 @@ function showLogin() {
       const r = await api('/api/login', { nickname, password });
       saveAccount({ userId: r.userId, token: r.token, school: r.school, schoolStatus: r.schoolStatus, dept: r.dept, nickname: r.nickname, ranking: r.ranking });
       modal(null);
+      if (view === 'join') history.replaceState(null, '', '#battle');
       await boot();
       toast(`${r.nickname}님, 다시 오셨네요`);
     } catch (err) {
@@ -557,7 +618,12 @@ function viewSettings() {
   $('#view').innerHTML = `
   <div class="set">
     <div class="h1row"><div class="h1">설정</div></div>
-    <section class="card sec">
+    ${account ? '' : `<section class="card sec">
+      <h2>게스트 모드</h2>
+      <div class="row"><div><b>기록은 이 브라우저에만 저장돼요</b><span class="hint">타이머·내 기록·학점·이탈 그래프·캠퍼스는 그대로 쓸 수 있어요. 가입하면 학교 대항전에 참여하고 다른 컴퓨터에서도 이어서 볼 수 있어요.</span></div><button class="btn" id="goJoin">가입 / 로그인</button></div>
+      <div class="row"><span class="hint" style="font-size:14px">이 브라우저에 저장된 공부 기록을 모두 지워요. 되돌릴 수 없어요.</span><button class="btn danger" id="wipe">기록 지우기</button></div>
+    </section>`}
+    ${account ? `<section class="card sec">
       <h2>소속</h2>
       <div class="grid3">${schoolField()}
         <div class="field"><label for="dept">학과 <span class="hint" style="font-weight:400">(선택)</span></label><input class="input" id="dept" list="depts" value="${esc(account.dept || '')}" placeholder="비워 둬도 돼요"><datalist id="depts">${DEPTS.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></div>
@@ -565,7 +631,7 @@ function viewSettings() {
       </div>
       <button class="btn line" id="saveP">소속 저장</button>
       <div class="row"><div><b>랭킹 참여</b><span class="hint">끄면 내 순공이 학교 점수에 더해지지 않아요.</span></div><button class="switch" id="rankSw" role="switch" aria-checked="${account.ranking !== false}" aria-label="랭킹 참여"></button></div>
-    </section>
+    </section>` : ''}
     <section class="card sec">
       <h2>공부</h2>
       <div class="row"><div><b>하루 목표</b></div><select class="input" id="goalMin">${[60, 120, 180, 240, 300, 360, 480].map((m) => `<option value="${m}" ${m === settings.goalMin ? 'selected' : ''}>${m / 60}시간</option>`).join('')}</select></div>
@@ -578,9 +644,9 @@ function viewSettings() {
     </section>
     <section class="card sec">
       <h2>확장 프로그램 (선택)</h2>
-      <div class="row"><div><b>${extLinked() ? '연결됨 · 탭 자동 판별 중' : ext.present ? '설치됨 · 다른 계정과 연결' : '설치 안 됨'}</b><span class="hint">설치하면 다른 탭에서 하는 공부도 자동으로 판별해서 잽니다. 이 사이트를 열면 같은 계정으로 자동 연결돼요.</span></div>${extLinked() ? '' : ext.present ? '<button class="btn line" id="linkExt2">이 계정으로 연결</button>' : '<button class="btn line" id="howExt2">설치 방법</button>'}</div>
+      <div class="row"><div><b>${extLinked() ? '연결됨 · 탭 자동 판별 중' : ext.present ? (account ? '설치됨 · 다른 계정과 연결' : '설치됨 · 가입하면 연결돼요') : '설치 안 됨'}</b><span class="hint">설치하면 다른 탭에서 하는 공부도 자동으로 판별해서 잽니다. 이 사이트를 열면 같은 계정으로 자동 연결돼요.</span></div>${extLinked() ? '' : ext.present ? (account ? '<button class="btn line" id="linkExt2">이 계정으로 연결</button>' : '') : '<button class="btn line" id="howExt2">설치 방법</button>'}</div>
     </section>
-    <section class="card sec">
+    ${account ? `<section class="card sec">
       <h2>비밀번호</h2>
       <p class="hint" style="font-size:14px;margin:4px 0 12px">로그인은 이름 + 비밀번호로 해요. 한 번에 한 컴퓨터에서만 로그인돼요.</p>
       <form class="login-form" id="pwForm" style="max-width:420px">
@@ -593,8 +659,25 @@ function viewSettings() {
       <h2>계정</h2>
       <div class="row"><span class="hint" style="font-size:14px">로그아웃해도 기록은 서버에 남아요. 이름과 비밀번호로 다시 로그인하면 이어져요.</span><button class="btn line" id="logout">로그아웃</button></div>
       <div class="row"><span class="hint" style="font-size:14px">계정을 지우면 서버의 학점·순공 기록이 모두 지워지고 되돌릴 수 없어요. 마지막으로 쓴 날부터 1년이 지나도 자동으로 지워져요. <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></span><button class="btn danger" id="del">계정 삭제</button></div>
-    </section>
+    </section>` : ''}
   </div>`;
+  $('#goalMin').onchange = (e) => { settings.goalMin = +e.target.value; saveSettings(); };
+  $('#checkMin').onchange = (e) => { settings.checkMin = +e.target.value; saveSettings(); };
+  $('#sem').onchange = (e) => { if (e.target.value) { settings.semesterStart = e.target.value; saveSettings(); } };
+  $$('#themeSeg button').forEach((b) => (b.onclick = () => { window.BuildTheme.set(b.dataset.t); render(); }));
+  if ($('#howExt2')) $('#howExt2').onclick = showExtGuide;
+  if (!account) {
+    //게스트 설정
+    $('#goJoin').onclick = () => { location.hash = '#join'; };
+    $('#wipe').onclick = () => {
+      if (!confirm('이 브라우저의 공부 기록을 모두 지울까요? 되돌릴 수 없어요.')) return;
+      timer.running = false; timer.comboSec = 0; saveTimer();
+      localDays = {}; LS.del(K.days);
+      toast('이 브라우저의 기록을 지웠어요');
+      render();
+    };
+    return;
+  }
   const picker = schoolPicker($('#view'), account.school);
   $('#saveP').onclick = async () => {
     const school = picker.value();
@@ -613,12 +696,7 @@ function viewSettings() {
     const ranking = account.ranking === false;
     try { await api('/api/profile', { userId: account.userId, token: account.token, ranking }); saveAccount({ ...account, ranking }); render(); } catch { toast('저장하지 못했어요'); }
   };
-  $('#goalMin').onchange = (e) => { settings.goalMin = +e.target.value; saveSettings(); };
-  $('#checkMin').onchange = (e) => { settings.checkMin = +e.target.value; saveSettings(); };
-  $('#sem').onchange = (e) => { if (e.target.value) { settings.semesterStart = e.target.value; saveSettings(); } };
-  $$('#themeSeg button').forEach((b) => (b.onclick = () => { window.BuildTheme.set(b.dataset.t); render(); }));
   if ($('#linkExt2')) $('#linkExt2').onclick = () => postExt('link', { account });
-  if ($('#howExt2')) $('#howExt2').onclick = showExtGuide;
   $('#pwForm').onsubmit = async (e) => {
     e.preventDefault();
     const password = $('#pwNew').value;
@@ -641,8 +719,9 @@ function viewSettings() {
 
 // ---------- 시작 ----------
 function route() {
-  const v = (location.hash || '#study').slice(1);
-  view = ['study', 'me', 'battle', 'campus', 'settings'].includes(v) ? v : 'study';
+  const v = (location.hash || '#battle').slice(1);
+  view = ['study', 'me', 'battle', 'campus', 'settings', 'join'].includes(v) ? v : 'battle';  //첫 화면은 대항전
+  if (view === 'join' && account) view = 'battle';                       //이미 로그인했으면 가입 화면 대신 대항전
   window.scrollTo(0, 0);
   lastSig = '';
   render();
@@ -650,12 +729,7 @@ function route() {
 window.addEventListener('hashchange', route);
 
 async function boot() {
-  if (!account) {
-    // 확장 프로그램에 계정이 있으면 받아오기
-    postExt('hello', { account: null });
-    await new Promise((r) => setTimeout(r, 700));
-    if (!account) return render();
-  }
+  //게스트도 바로 쓸 수 있음 (확장 프로그램에 계정이 있으면 'account' 메시지로 받아서 다시 boot)
   await Promise.all([loadMe(), loadLeague()]);
   route();
 }
@@ -668,7 +742,9 @@ dash = createDash({
   comboHint: '25분 연속 공부',
   period: settings.period,                                                //대항전 하루/한 달 (마지막으로 고른 것)
   onPeriod: (p) => { settings.period = p; saveSettings(); },
-  onStart: () => { start(); location.hash = '#study'; },
+  onStart: () => start(),                                                //대항전 화면 아래 '오늘의 공부'에서 바로 보임
+  onJoin: () => { location.hash = '#join'; },
+  studySlot: true,
 });
 document.addEventListener('themechange', () => { if (view === 'settings') render(); });
 await boot();
@@ -677,8 +753,7 @@ setInterval(loop, 1000);
 setInterval(() => { saveDays(); saveTimer(); }, 5000);
 setInterval(heartbeat, 30000);
 setInterval(async () => {
-  if (!account) return;
   await loadLeague();
-  if (view === 'battle' || view === 'me') { dash.setData(dashData()); dash.render(view); dash.checkSmash(); }
+  if (view === 'battle' || view === 'me') { dash.setData(dashData()); dash.render(view); if (view === 'battle') renderMini(); if (account) dash.checkSmash(); }
 }, 6000);
 setInterval(loadMe, 60000);

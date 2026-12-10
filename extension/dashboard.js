@@ -28,7 +28,7 @@ async function loadAll(withLeague) {
 
 function header(view) {
   const p = ST.profile;
-  $('#who').innerHTML = `<span class="av">${esc(p.nickname[0])}</span><b>${esc(p.nickname)}</b><span class="muted">· ${esc(p.school)}${p.dept ? ' ' + esc(p.dept) : ''}</span>`;
+  $('#who').innerHTML = `<b>${esc(p.nickname)}</b><span class="muted">· ${esc(p.school)}${p.dept ? ' ' + esc(p.dept) : ''}</span>`;
   $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.v === view));
   document.title = VIEW_TITLES[view] + ' · BUILD 대학교';
   const site = $('#siteLink');

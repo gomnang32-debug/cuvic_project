@@ -91,3 +91,20 @@
   .nav { order: 4; width: 100%; height: 44px; overflow-x: auto; scrollbar-width: none; }
   .nav a { white-space: nowrap; flex: none; }
 }
+
+/*대항전 아래 '오늘의 공부'*/
+.mini-study { margin-bottom: 16px; transition: background .2s; }
+.mini-in { display: grid; grid-template-columns: auto 1fr auto; gap: 28px; align-items: center; }
+.mini-t { display: flex; flex-direction: column; gap: 8px; }
+.mini-study .big-timer { font-size: clamp(40px, 5vw, 60px); }
+.mini-p { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mini-s { font-size: 14px; color: var(--ink2); }
+.mini-b { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.mini-b .btn { min-width: 150px; }
+.mini-study #mNote { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
+.join-btn { background: var(--yellow); color: var(--on-yellow); border-color: transparent; }
+@media (max-width: 860px) {
+  .mini-in { grid-template-columns: 1fr; gap: 16px; }
+  .mini-b { flex-direction: row; justify-content: space-between; }
+}
+.join-btn:hover { background: var(--yellow); color: var(--on-yellow); filter: brightness(.96); }
