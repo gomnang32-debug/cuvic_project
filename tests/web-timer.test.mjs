@@ -7,7 +7,7 @@ import { startServer, api, todayKey } from './helpers.mjs';
 
 let srv, browser;
 before(async () => {
-  srv = await startServer({ demo: false });
+  srv = await startServer();
   browser = await chromium.launch();
 });
 after(async () => {

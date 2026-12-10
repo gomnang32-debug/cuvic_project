@@ -1,7 +1,7 @@
 // BUILD 대학교 — 학교 대항전 서버 (Node 18+, 외부 패키지 없음)
 //   실행:  node server/server.js        (기본 포트 8787)
 //   옵션:  --lan(같은 와이파이 친구와 대결)  --reset(모든 점수·가입 기록 지우고 시작)
-//          PORT=8787  DEMO=0(데모 학교 끄기)
+//          PORT=8787
 //   사이트:  http://localhost:8787   (공부 타이머 · 내 기록 · 대항전 · 캠퍼스)
 //   학교 등록 요청 관리: http://localhost:8787/admin  (이 PC에서만, 또는 ADMIN_KEY 설정 시 /admin?key=…)
 //   인터넷 배포: HOST=0.0.0.0, PORT=(호스팅이 정함), ADMIN_KEY=(관리 비밀번호)
@@ -22,10 +22,9 @@ import { seedUsers, seedDay, isSeed } from './seed.js';
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || (process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1');
-const DEMO = process.env.DEMO !== '0';
 const DATA_DIR = process.env.DATA_DIR || path.join(DIR, 'data');
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
-const TRUST_PROXY = process.env.TRUST_PROXY === '1'; // Render처럼 프록시 뒤에서 돌 때만 x-forwarded-for를 믿음
+const TRUST_PROXY = process.env.TRUST_PROXY === '1'; // 프록시(호스팅) 뒤에서 돌 때만 x-forwarded-for를 믿음
 const REGISTER_LIMIT = Number(process.env.REGISTER_LIMIT || 20); // IP 하나당 1시간에 가입 가능한 계정 수
 const DAY_CAP = Number(process.env.DAY_CAP_HOURS || 16) * 3600; // 1인 하루 순공 상한 (사람이 실제로 할 수 있는 만큼)
 // 가입 후 이 시간이 지난 계정만 학교 총점에 더함 (0이면 바로 반영). 계정을 잔뜩 만들어 학교 점수를 올리는 것을 막음.
@@ -129,7 +128,7 @@ function league(date, q = {}) {
   const u = own(db.users, q.userId) ? db.users[q.userId] : null;
   const school = u ? u.school : q.school && canonicalSchool(q.school);
   const status = school ? schoolStatus(school) : null;
-  const lg = buildLeague({ date, now, demo: DEMO, real: realUsers(date, now), school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: (db.events[date] || []).map(({ uid, ...e }) => e) }); //소식 주인 ID는 화면에 보내지 않음
+  const lg = buildLeague({ date, now, demo: false, real: realUsers(date, now), school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: (db.events[date] || []).map(({ uid, ...e }) => e) }); //소식 주인 ID는 화면에 보내지 않음
   return { ...lg, period: 'day', ends: kstMidnight(now) + 86400000, me: school ? { school, schoolStatus: status } : null };
 }
 
@@ -156,27 +155,10 @@ function leagueMonth(date, q = {}) {
     }
   }
   const lg = buildLeague({ date, now, demo: false, real: [...sum.values()], school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: (db.events[today] || []).map(({ uid, ...e }) => e) });
-  if (DEMO) {                                                               //데모 학교도 날짜별 점수를 더함
-    const demo = new Map();
-    for (const d of monthDates(date)) {
-      const at = d === today ? now : parseKey(d).getTime() + 86399000;
-      for (const sch of buildLeague({ date: d, now: at, demo: true, real: [] }).schools) {
-        const x = demo.get(sch.name) || { ...sch, score: 0, studying: 0 };
-        x.score += sch.score;
-        x.members = Math.max(x.members, sch.members);
-        if (d === today) x.studying = sch.studying;
-        demo.set(sch.name, x);
-      }
-    }
-    for (const x of lg.schools) {
-      const dm = demo.get(x.name);
-      if (dm) { x.score += dm.score; x.members += dm.members; x.studying += dm.studying; x.avg = x.members ? x.score / x.members : 0; demo.delete(x.name); }
-    }
-    for (const x of demo.values()) lg.schools.push({ ...x, avg: x.members ? x.score / x.members : 0, me: x.name === school });
-  }
+
   const [y, m] = date.split('-').map(Number);
   const ends = parseKey(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`).getTime();
-  return { ...lg, demo: DEMO, period: 'month', month: `${y}-${String(m).padStart(2, '0')}`, ends, me: school ? { school, schoolStatus: status } : null };
+  return { ...lg, demo: false, period: 'month', month: `${y}-${String(m).padStart(2, '0')}`, ends, me: school ? { school, schoolStatus: status } : null };
 }
 
 /** 순위가 오른 학교가 있으면 '부쉈다' 소식 */
@@ -380,7 +362,7 @@ setInterval(() => {
   for (const [ip, ts] of joins) if (!ts.some((t) => now - t < 3600 * 1000)) joins.delete(ip);
 }, 10 * 60 * 1000).unref();
 function clientIp(req) {
-  // x-forwarded-for의 앞쪽 값은 접속한 사람이 마음대로 적을 수 있음. 믿을 수 있는 건 프록시(Render)가 붙인 맨 마지막 값뿐
+  // x-forwarded-for의 앞쪽 값은 접속한 사람이 마음대로 적을 수 있음. 믿을 수 있는 건 프록시가 붙인 맨 마지막 값뿐
   const xff = TRUST_PROXY && req.headers['x-forwarded-for'];
   if (xff) {
     const last = String(xff).split(',').map((s) => s.trim()).filter(Boolean).at(-1);
@@ -396,7 +378,7 @@ function clientIp(req) {
 const GRACE = 90;
 
 const routes = {
-  'GET /api/health': () => ({ ok: true, demo: DEMO, users: Object.keys(db.users).length }),
+  'GET /api/health': () => ({ ok: true, users: Object.keys(db.users).length }),
   'GET /api/schools': () => ({ schools: SCHOOLS, depts: DEPTS }),
 
   'POST /api/register': (b, _q, req) => {
@@ -612,10 +594,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
     return res.end(html);
   }
-  if (req.method === 'GET' && url.pathname === '/board') {
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    return res.end(fs.readFileSync(path.join(DIR, 'public', 'board.html')));
-  }
+
   // 사이트
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
@@ -641,9 +620,7 @@ setInterval(seedTick, 60 * 1000).unref();                                //6시�
 
 server.listen(PORT, HOST, () => {
   console.log(`\n  BUILD 대학교 사이트       http://localhost:${PORT}`);
-  console.log(`  실시간 전광판           http://localhost:${PORT}/board`);
   console.log(`  학교 등록 요청 관리      http://localhost:${PORT}/admin`);
-  console.log(`  데모 학교 시뮬레이션     ${DEMO ? '켜짐 (끄려면 DEMO=0)' : '꺼짐'}`);
   console.log(`  기록 저장소             ${store.name}`);
   console.log(`  시드 사용자             ${SEED_USERS ? SEED_USERS + '명' : '없음 (SEED_USERS)'}\n`);
 });

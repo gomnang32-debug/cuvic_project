@@ -42,7 +42,7 @@ export function createDash(opts) {
   function onlineBadge() {
     if (!LG) return '';
     return LG.online
-      ? `<span class="badge"><span class="dot live" style="width:8px;height:8px;background:var(--live);color:var(--live)"></span>서버 연결됨${LG.demo ? ' · 데모 학교 포함' : ''}</span>`
+      ? `<span class="badge"><span class="dot live" style="width:8px;height:8px;background:var(--live);color:var(--live)"></span>서버 연결됨</span>`
       : `<span class="badge off">오프라인 리그${LG.demo ? ' · 데모 학교 포함' : ''}</span>`;
   }
 
@@ -236,7 +236,7 @@ export function createDash(opts) {
     const maxScore = Math.max(1, ...lg.map((s) => (rankBy === 'score' ? s.live : s.liveAvg)));
     const row = (s) => {
       const v = rankBy === 'score' ? s.live : s.liveAvg;
-      return `<div class="rk ${s.me ? 'me' : ''}" data-row="${esc(s.name)}"><span class="n ${s.rank <= 3 ? 'top' : ''}">${s.rank}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}</span><span class="st">${s.studying ? `<span class="dot live"></span>${fmtNum(s.studying)}명` : '<span style="color:var(--faint)">–</span>'}</span><span class="bw"><i style="width:${(v / maxScore) * 100}%"></i></span><span class="v" data-live="${esc(s.name)}" data-by="${rankBy}">${fmtNum(v)}점</span></div>`;
+      return `<div class="rk ${s.me ? 'me' : ''}" data-row="${esc(s.name)}"><span class="n ${s.rank <= 3 ? 'top' : ''}">${s.rank}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}${s.demo === false ? '<i class="realtag">실사용자</i>' : ''}</span><span class="st">${s.studying ? `<span class="dot live"></span>${fmtNum(s.studying)}명` : '<span style="color:var(--faint)">–</span>'}</span><span class="bw"><i style="width:${(v / maxScore) * 100}%"></i></span><span class="v" data-live="${esc(s.name)}" data-by="${rankBy}">${fmtNum(v)}점</span></div>`;
     };
     const boardRows = shown.map(row).join('') + (meRow && meRow.rank > 15 ? `<div class="sep">• • •</div>${row(meRow)}` : '');
     const users = LG?.users || [];
@@ -286,7 +286,7 @@ export function createDash(opts) {
       <div class="panel board">
         <div class="ph"><h2>전체 학교 순위</h2><div class="seg"><button data-by="score" class="${rankBy === 'score' ? 'on' : ''}">총점</button><button data-by="avg" class="${rankBy === 'avg' ? 'on' : ''}">1인 평균</button></div></div>
         <div id="board">${boardRows}</div>
-        <div class="foot">${rankBy === 'score' ? '총점은 참여 인원이 많을수록 유리해요. 1인 평균에서는 작은 학교도 1위를 할 수 있어요.' : '1인 평균 = 학교 총점 ÷ 참여 인원.'} 숫자는 공부 중인 인원만큼 실시간으로 올라가요.</div>
+        <div class="foot">${rankBy === 'score' ? '총점은 참여 인원이 많을수록 유리해요. 1인 평균에서는 작은 학교도 1위를 할 수 있어요.' : '1인 평균 = 학교 총점 ÷ 참여 인원.'} 숫자는 공부 중인 인원만큼 실시간으로 올라가요.${lg.some((x) => x.demo) ? ' 노란 "실사용자" 표시가 없는 학교는 시연용 데이터예요.' : ''}</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
         <div class="panel">

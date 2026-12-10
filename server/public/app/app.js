@@ -540,7 +540,7 @@ function viewJoin() {
           <div class="field"><label for="pw">비밀번호</label><input class="input" id="pw" type="password" minlength="4" maxlength="32" placeholder="4자 이상" autocomplete="new-password"><span class="hint">숫자만 4자리여도 돼요.</span></div>
         </div>
         <div class="consent">
-          <label><input type="checkbox" id="agree"><span><b>[필수]</b> <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a>을 읽었고, 개인정보 수집·이용과 국외 보관(일본·싱가포르)에 동의해요.</span></label>
+          <label><input type="checkbox" id="agree"><span><b>[필수]</b> <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a>을 읽었고, 개인정보 수집·이용과 국외 보관(일본)에 동의해요.</span></label>
           <label><input type="checkbox" id="age14"><span><b>[필수]</b> 만 14세 이상이에요.</span></label>
         </div>
         <div class="err" id="err" role="alert"></div>

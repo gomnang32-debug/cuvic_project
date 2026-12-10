@@ -4,9 +4,7 @@ body { background: var(--bg); }
 .nav { display: flex; gap: 4px; height: 100%; }
 .nav a { display: flex; align-items: center; gap: 6px; padding: 0 12px; color: var(--ink2); text-decoration: none; font-size: 15px; border-bottom: 2px solid transparent; }
 .nav a.on { color: var(--ink); font-weight: 700; border-color: var(--ink); }
-.livechip { font-style: normal; font-family: var(--mono); font-size: 10px; font-weight: 700; background: var(--orange); color: #fff; padding: 1px 5px; border-radius: 3px; letter-spacing: .05em; }
 .who { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 14px; }
-.who .av { width: 32px; height: 32px; border-radius: 50%; background: var(--inv); color: var(--yellow); border: 1px solid var(--inv-line); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
 .who .muted { color: var(--muted); }
 .page { max-width: 1240px; margin: 0 auto; padding: 32px 24px 80px; }
 .sub { font-size: 13px; color: var(--muted); }
@@ -172,3 +170,6 @@ body { background: var(--bg); }
 .dheat i { height: 18px; }
 .dnote { margin-top: 10px; font-size: 13px; color: var(--ink2); }
 .dnote b { color: var(--orange); }
+
+/*대항전 순위: 진짜 가입자가 있는 학교*/
+.realtag { font-style: normal; font-size: 11px; font-weight: 700; background: var(--yellow); color: var(--on-yellow); padding: 1px 6px; border-radius: 4px; margin-left: 8px; vertical-align: 1px; }

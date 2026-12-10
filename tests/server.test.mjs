@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { startServer, api, todayKey } from './helpers.mjs';
 
 let srv;
-before(async () => { srv = await startServer({ demo: false, env: { REGISTER_LIMIT: '1000' } }); });
+before(async () => { srv = await startServer({ env: { REGISTER_LIMIT: '1000' } }); });
 after(async () => { await srv?.stop(); });
 
 const join = (school, nickname = '테스터', dept = '소프트웨어학부') => api(srv.url, '/api/register', { agree: true, age14: true, password: '1234', school, nickname, dept });
@@ -280,7 +280,7 @@ test('개인정보: 처리방침 페이지에 보관 기간·국외 이전·문�
   const s2 = await startServer({ env: { PRIVACY_CONTACT: 'build@example.com', RETENTION_DAYS: '365' } });
   try {
     const html = await (await fetch(s2.url + '/privacy')).text();
-    for (const w of ['build@example.com', '365일', 'Supabase Inc.', 'Render Services, Inc.', '일본', '싱가포르', '만 14세 미만', '거부하는 방법']) assert.ok(html.includes(w), w);
+    for (const w of ['build@example.com', '365일', 'Supabase Inc.', '일본', '만 14세 미만', '거부하는 방법']) assert.ok(html.includes(w), w);
     assert.ok(!html.includes('{{'), '채우지 않은 자리가 남음');
   } finally {
     await s2.stop();

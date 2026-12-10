@@ -16,13 +16,11 @@ BUILD/
 │  ├─ store.js              기록 저장 (Supabase 또는 db.json 파일)
 │  └─ public/
 │     ├─ index.html, app/   사이트 (공부하기 · 내 기록 · 대항전 · 캠퍼스 · 설정)
-│     ├─ board.html         발표용 실시간 전광판  (/board)
 │     └─ admin.html         학교 등록 요청 관리   (/admin)
 ├─ extension/               확장 프로그램 (선택)
 │  ├─ lib/                  사이트와 함께 쓰는 공용 코드 (학점·리그·학교 목록·대시보드 화면)
 │  └─ site-bridge.js        사이트 ↔ 확장 프로그램 자동 연결
 ├─ supabase/schema.sql     Supabase에 만들 표
-└─ render.yaml              Render에 올릴 때 쓰는 설정
 ```
 
 ## 1. 내 PC에서 실행
@@ -32,7 +30,6 @@ node server/server.js
 ```
 
 - 사이트: **http://localhost:8787**  → 학교·닉네임으로 가입하면 바로 공부 타이머가 시작돼요.
-- 전광판: http://localhost:8787/board
 - 학교 등록 요청 관리: http://localhost:8787/admin (서버 PC에서만 열림)
 - 기록 전부 지우고 시작: `node server/server.js --reset`
 - 같은 와이파이의 친구와 대결: `node server/server.js --lan` → 친구는 `http://내PC의IP:8787` 로 접속
@@ -42,15 +39,7 @@ node server/server.js
 2. 사이트(`http://localhost:8787`)를 열면 **사이트 계정으로 자동 연결**돼요. 연결되면 사이트 상단에 "확장 프로그램으로 자동 판별 중"이 떠요.
 3. 이후 사이트의 공부 시작/멈추기 버튼은 확장 프로그램을 켜고 끄고, 시간은 확장 프로그램이 잽니다. (사이트는 닫아 둬도 돼요)
 
-## 2. 인터넷에 올리기 (누구나 주소로 접속)
-
-Render 기준 (다른 Node 호스팅도 같은 방식):
-1. 이 폴더를 GitHub 저장소에 올려요.
-2. Render → New → **Blueprint** → 저장소 선택 (`render.yaml`을 자동으로 읽음)
-3. 배포가 끝나면 `https://build-univ.onrender.com` 같은 주소가 생겨요. 이 주소가 사이트예요.
-4. 관리 화면: `https://…/admin?key=ADMIN_KEY값` (Render 환경변수에서 확인)
-
-### 시연 (내 노트북에서 실행, 배포 없이)
+## 2. 시연 (내 노트북에서 실행, 배포 없이)
 1. `server/.env.example`을 `server/.env`로 복사하고 `SUPABASE_SECRET_KEY=` 뒤에 Supabase의 Secret key를 붙여 넣어요. (이 파일은 GitHub에 안 올라가요)
 2. `node server/server.js` → 로그에 `기록 저장소  Supabase (…)`, `시드 사용자  500명`이 보이면 준비 끝. 처음 한 번은 시드 500명과 지난 4주 기록을 Supabase에 넣느라 몇 초 걸려요.
 3. 브라우저에서 http://localhost:8787 (같은 와이파이의 다른 기기에서 보려면 `node server/server.js --lan`)
@@ -58,25 +47,22 @@ Render 기준 (다른 Node 호스팅도 같은 방식):
 - Supabase 무료 프로젝트는 일주일 넘게 안 쓰면 일시 정지돼요. 시연 전날 한 번 켜 보고, 서버가 "기록 저장소를 열지 못해서…"라며 안 뜨면 Supabase 대시보드에서 **Resume**을 눌러요.
 
 ### 기록 저장 (Supabase)
-Render 무료 요금제는 서버가 재시작·재배포되면 파일이 지워지므로, 기록은 Supabase(Postgres)에 저장해요.
+가입 정보와 공부 기록, 시드 사용자는 모두 Supabase(Postgres)에 저장해요.
 1. Supabase 프로젝트의 SQL Editor에서 `supabase/schema.sql`을 실행해 표 3개를 만들어요. (이미 `cuvic_project`에 만들어 둠)
-2. Supabase › Project Settings › API Keys 에서 **Secret key**(`sb_secret_…`)를 복사해 Render 환경변수 `SUPABASE_SECRET_KEY`에 넣어요. 이 키는 저장소에 올리면 안 돼요.
-3. `SUPABASE_URL`은 `render.yaml`에 들어 있어요. 서버 로그에 `기록 저장소  Supabase (…)`가 보이면 연결된 거예요.
+2. Supabase › Project Settings › API Keys 의 **Secret keys** 칸에서 `sb_secret_…` 키를 복사해 `server/.env`의 `SUPABASE_SECRET_KEY=` 뒤에 넣어요. (Publishable key `sb_publishable_…`를 넣으면 서버가 켜지지 않고 알려 줘요) 이 키는 저장소에 올리면 안 돼요.
+3. 서버 로그에 `기록 저장소  Supabase (…)`가 보이면 연결된 거예요.
 
-- 서버는 기록을 메모리에 두고 계산하고, 바뀐 행만 1초씩 모아서 Supabase에 저장해요. 재배포로 꺼질 때는 남은 변경을 저장한 뒤 꺼져요.
+- 서버는 기록을 메모리에 두고 계산하고, 바뀐 행만 1초씩 모아서 Supabase에 저장해요. `Ctrl+C`로 끌 때는 남은 변경을 저장한 뒤 꺼져요.
 - 표는 RLS가 켜져 있고 정책이 없어서, 공개 키로는 읽거나 쓸 수 없어요. 서버만 비밀 키로 접근해요.
 - 로그인 토큰은 해시로만 저장해요.
-- 두 환경변수가 없으면 예전처럼 `server/data/db.json` 파일에 저장해요 (내 PC 실행·테스트).
+- `SUPABASE_URL` 줄을 지우면 `server/data/db.json` 파일에 저장해요 (테스트용). 주소만 있고 키가 비어 있으면 서버가 켜지지 않아요.
 - `--reset`으로 Supabase 기록까지 지우려면 `RESET_SUPABASE=1`도 함께 줘야 해요 (실수 방지).
 
 알아둘 점
 - 기록 조작 방지 설정 (환경변수)
-  - `REGISTER_LIMIT` (기본 20): IP 하나당 1시간에 만들 수 있는 계정 수. Render에서는 `TRUST_PROXY=1`이어야 실제 접속 IP로 셉니다.
+  - `REGISTER_LIMIT` (기본 20): IP 하나당 1시간에 만들 수 있는 계정 수. 프록시 뒤에서 돌릴 때만 `TRUST_PROXY=1`.
   - `DAY_CAP_HOURS` (기본 16): 1인 하루 순공 상한.
   - `MIN_ACCOUNT_AGE_HOURS` (기본 0): 가입 후 이 시간이 지난 계정만 학교 총점에 더해요. 대회 시연 때는 0(바로 반영), 실제 운영 때는 24 정도로 켜면 계정을 여러 개 만들어 학교 점수를 올리기 어려워져요.
-- 무료 요금제는 한동안 접속이 없으면 잠들고, 다음 접속 때 깨어나느라 시간이 좀 걸려요. 발표 직전에 한 번 열어 두세요.
-- 확장 프로그램을 배포 주소와 쓰려면 확장 프로그램 설정 › 랭킹·계정 › 대항전 서버에 그 주소를 넣고 권한을 허용하세요. (크롬 웹 스토어에 올릴 때는 기본 주소를 배포 주소로 바꿔서 올리면 돼요)
-
 ## 3. 측정 방식
 
 **사이트(웹 타이머)**
@@ -99,7 +85,7 @@ Render 무료 요금제는 서버가 재시작·재배포되면 파일이 지워
 - 대항전: 순공 1분 = 학교 1점, 25분 연속 집중 콤보 +5점, 총점과 1인 평균 두 가지 순위
   - **하루**: 매일 0시(한국 시간) 새 판 · **한 달**: 그달 1일부터 오늘까지 하루 점수를 더함, 매달 1일 0시 새 판
   - 대항전 화면 오른쪽 위 스위치로 하루 ↔ 한 달 전환 (마지막으로 고른 것을 기억). API: `/api/league?period=month`
-- 데모 학교: 사용자가 적을 때 화면이 비지 않도록 다른 학교 점수를 시간대별로 시뮬레이션해요(전광판에서 '실사용자' 표시가 없는 학교). `DEMO=0`으로 끄면 실사용자만 남아요.
+- 시연용 시드 사용자만 있는 학교는 대항전 순위에서 '실사용자' 표시가 없어요. 진짜 가입자가 한 명이라도 있으면 노란 '실사용자' 표시가 붙어요.
 
 ## 5. 학교 이름 확인
 - 전국 4년제 대학 목록(약 190곳)에서 검색해 골라요. `충북대`, `CBNU`, `카이스트`처럼 줄임말을 넣어도 공식 이름 하나로 묶여요.
