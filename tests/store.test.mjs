@@ -158,3 +158,11 @@ test('Supabase 주소만 있고 비밀 키가 비어 있으면 파일에 몰래 
     /SUPABASE_SECRET_KEY가 비어 있어요/,
   );
 });
+
+test('SUPABASE_SECRET_KEY에 공개 키(sb_publishable_)를 넣으면 시작을 멈추고 알려 줌', async () => {
+  const { openStore } = await import('../server/store.js');
+  await assert.rejects(
+    openStore({ dataDir: '/tmp/build-pubkey', env: { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SECRET_KEY: 'sb_publishable_abc' }, log: { error() {} } }),
+    /공개 키/,
+  );
+});

@@ -156,7 +156,11 @@ export async function openStore({ dataDir, reset = false, env = process.env, log
   //Supabase 주소만 있고 비밀 키가 비어 있으면 조용히 파일에 저장하지 않고 멈춤 (가입해도 Supabase에 안 보이는 문제 방지)
   if (env.SUPABASE_URL && !env.SUPABASE_SECRET_KEY) {
     throw new Error('SUPABASE_URL은 있는데 SUPABASE_SECRET_KEY가 비어 있어요. server/.env 의 SUPABASE_SECRET_KEY= 뒤에 Supabase › Project Settings › API Keys 의 secret 키를 붙여 넣으세요. (파일에 저장하려면 SUPABASE_URL 줄을 지우세요)');
+  }  //공개 키(publishable)를 넣으면 읽기는 빈 결과로 되고 쓰기만 RLS에 막혀서 '기록 저장 실패'가 계속 뜸 → 시작할 때 막음
+  if (env.SUPABASE_SECRET_KEY && /^sb_publishable_/.test(env.SUPABASE_SECRET_KEY)) {
+    throw new Error('SUPABASE_SECRET_KEY에 공개 키(sb_publishable_...)가 들어 있어요. Supabase › Project Settings › API Keys 의 "Secret keys" 칸에 있는 sb_secret_... 키를 넣어 주세요.');
   }
+
   const backend = env.SUPABASE_URL && env.SUPABASE_SECRET_KEY
     ? supabaseStore(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY)
     : fileStore(path.join(dataDir, 'db.json'));
