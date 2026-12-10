@@ -36,7 +36,15 @@
 /* 가입 */
 .join { max-width: 720px; margin: 0 auto; }
 .join .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
-.privacy-link { font-size: 13px; color: var(--muted); align-self: flex-start; }
+.privacy-link { font-size: 13px; color: var(--muted); align-self: flex-start; text-decoration: none; }
+.privacy-link:hover { color: var(--ink); }
+/*가입 버튼 묶음: 가입은 크게, 로그인·둘러보기는 같은 크기의 보조 버튼*/
+.join-actions { display: flex; flex-direction: column; gap: 14px; }
+.join-actions .go { width: 100%; }
+.join-actions .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
+.join-actions .or::before, .join-actions .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.join-actions .alt { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.join-actions .alt .btn { display: flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 600; }
 .join .main { padding: 40px; display: flex; flex-direction: column; gap: 20px; }
 .join h1 { font-size: 34px; margin: 0; letter-spacing: -.02em; line-height: 1.25; }
 .join .lead { margin: -8px 0 0; color: var(--ink2); font-size: 15px; line-height: 1.6; }
@@ -109,3 +117,6 @@
   .mini-b { flex-direction: row; justify-content: space-between; }
 }
 .join-btn:hover { background: var(--yellow); color: var(--on-yellow); filter: brightness(.96); }
+.join .err:empty { display: none; }
+.consent .privacy-link { color: var(--muted); text-decoration: none; }
+.consent .privacy-link:hover { color: var(--ink); }

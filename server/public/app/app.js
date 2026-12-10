@@ -541,10 +541,14 @@ function viewJoin() {
         <div class="consent">
           <label><input type="checkbox" id="agree"><span><b>[필수]</b> <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a>을 읽었고, 개인정보 수집·이용과 국외 보관(일본)에 동의해요.</span></label>
           <label><input type="checkbox" id="age14"><span><b>[필수]</b> 만 14세 이상이에요.</span></label>
-          <a class="privacy-link" href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a>
+          <a class="privacy-link" href="/privacy" target="_blank" rel="noopener">개인정보 처리방침 보기 ›</a>
         </div>
         <div class="err" id="err" role="alert"></div>
-        <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><button class="btn go" type="submit" id="joinBtn">가입하고 공부 시작</button><button type="button" class="linkbtn" id="loginBtn">이미 계정이 있어요 (로그인)</button><a class="linkbtn" href="#battle" id="guestBtn">가입 없이 둘러보기</a></div>
+        <div class="join-actions">
+          <button class="btn go" type="submit" id="joinBtn">가입하고 공부 시작</button>
+          <div class="or"><span>또는</span></div>
+          <div class="alt"><button type="button" class="btn line" id="loginBtn">로그인</button><a class="btn line" href="#battle" id="guestBtn">가입 없이 둘러보기</a></div>
+        </div>
       </form>
     </div>
   </div>`;
