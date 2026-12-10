@@ -1,7 +1,7 @@
 /* BUILD 대학교 — 디자인 토큰 (첨부 디자인 기준) · 라이트/다크 */
 /* 라이트(기본) */
 :root {
-  --brand: #1E2A5E;  --brand-2: #7C6CF2;                               /*로고 남색 · 보라*/
+  --brand: #0E1116;                                                    /*로고 글자색*/
   --ink: #0E1116;
   --ink2: #3A404B;
   --muted: #5B6270;
@@ -84,8 +84,6 @@ a:hover { color: var(--navy); }
 
 .logo { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); }
 .logo .mark { width: 28px; height: 28px; flex: none; border-radius: 7px; background: url(../icons/logo.svg) center / contain no-repeat; }
-:root[data-theme="dark"] .logo .mark { box-shadow: 0 0 0 1px rgba(255,255,255,.16); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo .mark { box-shadow: 0 0 0 1px rgba(255,255,255,.16); } }
 .logo b { color: var(--brand); font-weight: 800; font-size: 19px; letter-spacing: .04em; }
 .logo span { font-weight: 600; font-size: 14px; color: var(--muted); }
 
