@@ -47,6 +47,7 @@ const STATIC = [
   ['/lib/', path.join(ROOT, 'extension', 'lib')],
   ['/styles/', path.join(ROOT, 'extension', 'styles')],
   ['/icons/', path.join(ROOT, 'extension', 'icons')],
+  ['/assets/', path.join(ROOT, 'extension', 'assets')],                //캠퍼스 픽셀 아트
 ];
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon' };
 

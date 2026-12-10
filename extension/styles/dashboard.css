@@ -54,7 +54,18 @@ body { background: var(--bg); }
 .dept .b i { display: block; height: 8px; border-radius: 4px; }
 .legend { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--ink2); }
 .legend span { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin-right: 8px; }
-.campus { background: var(--bg); border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 12px; }
+.campus { background: #C7C9FF; border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 8px; }
+:root[data-theme="dark"] .campus { background: #2B2E4A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .campus { background: #2B2E4A; } }
+/*캠퍼스 픽셀 아트*/
+.iso-campus { position: relative; width: 100%; max-width: 1080px; aspect-ratio: 540 / 330; }
+.iso-campus img { position: absolute; image-rendering: pixelated; height: auto; }
+.iso-campus .gb { position: absolute; transform: translate(-50%, -50%); font: 700 10px/1 var(--mono); padding: 2px 4px; border: 1px solid #2B2240; border-radius: 2px; pointer-events: none; background: #fff; color: #2B2240; }
+.iso-campus .gb.gA { background: #FACC15; }
+.iso-campus .gb.gC, .iso-campus .gb.gD { background: #C9CED6; }
+.iso-campus .gb.gF { background: #F87171; }
+.iso-campus .gb.now { background: #2B2240; color: #FACC15; }
+.campus.big .gb { font-size: 12px; }
 .empty { color: var(--muted); font-size: 14px; padding: 20px 0; }
 .foot { font-size: 12px; color: var(--muted); margin-top: 12px; }
 .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 8px; border-radius: 6px; background: var(--soft); color: var(--ink2); }
@@ -124,7 +135,7 @@ body { background: var(--bg); }
 .shake { animation: shake .5s; }
 @keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
 
-.wk { display: grid; grid-template-columns: 120px 1fr 80px 60px; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; align-items: center; }
+.wk { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 80px 60px; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; align-items: center; }
 .wk .mono { font-weight: 700; }
 
 @media (max-width: 1000px) {

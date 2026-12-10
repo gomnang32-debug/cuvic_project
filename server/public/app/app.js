@@ -549,7 +549,7 @@ function viewJoin() {
       <aside class="card side">
         <div class="feat"><span class="n">1</span><div><b>순공 시간 = 학점</b>주 25시간이면 시간 점수 만점. 딴짓으로 탭을 벗어나면 집중도 점수가 깎여요.</div></div>
         <div class="feat"><span class="n">2</span><div><b>학교 대항전</b>순공 1분이 우리 학교 1점. 매일 0시에 새 판이 열려요.</div></div>
-        <div class="feat"><span class="n">3</span><div><b>캠퍼스 짓기</b>학점이 확정될 때마다 내 캠퍼스에 한 층씩 올라가요.</div></div>
+        <div class="feat"><span class="n">3</span><div><b>캠퍼스 짓기</b>학점이 확정될 때마다 내 캠퍼스에 건물이 한 동씩 들어서요. 20동이면 캠퍼스 완성.</div></div>
         <div class="how" style="margin-top:8px">확장 프로그램(선택)을 설치하면 다른 탭에서 하는 공부도 자동으로 판별해서 잽니다. 설치돼 있으면 이 사이트와 자동으로 연결돼요.</div>
       </aside>
     </div>

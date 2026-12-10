@@ -11,6 +11,7 @@ const dash = createDash({
   root: $('#view'),
   smashEl: $('#smash'),
   settingsHref: 'options.html#account',
+  assetBase: 'assets/campus/',                                          //캠퍼스 그림 (확장 프로그램 안 경로)
   startLabel: '공부 모드 켜고 참전하기',
   comboHint: '공부 탭에서 25분 연속',
   onStart: async () => { await send({ type: 'toggle', on: true }); await refresh(true); },

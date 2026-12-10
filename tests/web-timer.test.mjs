@@ -261,7 +261,7 @@ test('게스트: 가입 없이 첫 화면(대항전)에서 공부 시작 → 기
   await page.waitForSelector('.dbars');
   assert.match(await page.textContent('.dlabel'), /이번 주 1회/);
   await page.evaluate(() => (location.hash = '#campus'));
-  await page.waitForSelector('.campus svg');
+  await page.waitForSelector('.campus .iso-campus img');
   await page.evaluate(() => (location.hash = '#settings'));
   await page.waitForSelector('#goJoin');
   //가입 화면에서 둘러보기로 돌아갈 수 있음

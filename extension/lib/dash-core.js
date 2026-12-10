@@ -47,43 +47,34 @@ export function createDash(opts) {
   }
 
   // ---------- 캠퍼스 SVG (첨부 디자인의 아이소메트릭 블록) ----------
-  function campusSVG(weeks, ghost, size = 26) {
-    const n = weeks.length;
-    const plots = n > 24 ? 9 : 4;
-    const side = plots === 9 ? 3 : 2;
-    const s = size, hw = s * 0.866, q = s * 0.5;
-    const iso = (x, y, z) => [(x - y) * hw, (x + y) * q - z * s];
-    const P = (a) => a.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-    const W = side * 2;
-    const order = [];
-    for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) order.push({ i: i * 2, j: j * 2, h: [] });
-    // 층을 건물마다 돌아가며 쌓되, 높이가 다르게 보이도록 살짝 섞기
-    const seq = [0, 3, 1, 0, 2, 3, 1, 0, 3, 2, 1, 3, 0, 2, 1, 3, 0, 1, 2, 3].map((x) => x % order.length);
-    weeks.forEach((w, k) => order[plots === 4 ? seq[k % seq.length] : k % plots].h.push(w));
-    const ghostPlot = order.reduce((m, b) => (b.h.length < m.h.length ? b : m), order[0]);
-    const cubes = [];
-    order.forEach((b) => {
-      b.h.forEach((w, k) => cubes.push({ i: b.i, j: b.j, k, g: w.grade }));
-      if (ghost && b === ghostPlot) cubes.push({ i: b.i, j: b.j, k: b.h.length, ghost: true });
+  //캠퍼스 픽셀 아트: 확정된 주마다 부지 하나에 건물 한 동 (그림은 tools/campus/export.py 로 만듦)
+  const LOTS = [[2, 1], [1, 1], [3, 1], [1, 0], [2, 0], [3, 0], [2, 2], [0, 0], [0, 1], [4, 0], [1, 2], [3, 2], [0, 2], [4, 1], [1, 3], [3, 3], [0, 3], [4, 2], [2, 3], [4, 3]];  //들어서는 순서 (가운데부터)
+  const BUILDINGS = ['본관', '중앙도서관', '공학관', '자연과학관', '인문관', '경영관', '학생회관', '기숙사', '국제기숙사', '체육관', '대강당', '미술관', '음악관', '천문대', '학생식당', '카페', '분수 광장', '연구동', '정문', '운동장'];
+  const buildingOf = (k) => BUILDINGS[k % BUILDINGS.length];
+  function campusArt(weeks, cur) {
+    const base = opts.assetBase || '/assets/campus/';
+    const shown = weeks.slice(-(LOTS.length - (cur ? 1 : 0)));              //20칸이 넘으면 최근 주만
+    const off = weeks.length - shown.length;
+    const pct = (v, all) => ((v / all) * 100).toFixed(3) + '%';
+    const lots = LOTS.map(([i, j], k) => {
+      const x = i * 52, y = j * 52;
+      const sx = 240 + (x - y), sy = 70 + (x + y) / 2;                      //부지 모서리의 화면 위치 (540×330 기준)
+      const w = shown[k];
+      let img, badge = '', tip = '';
+      if (w) {
+        const name = buildingOf(k + off);
+        img = w.grade === 'F' ? 'dirt' : 'b' + pad((k + off) % BUILDINGS.length);
+        tip = `${md(w.start)} 주 · ${w.grade === 'F' ? '공사 중단' : name} · ${w.grade} · ${w.hours.toFixed(1)}시간`;
+        badge = `<span class="gb g${w.grade[0]}" style="left:${pct(sx, 540)};top:${pct(sy + 34, 330)}">${w.grade}</span>`;
+      } else if (cur && k === shown.length) {
+        img = 'cur';
+        tip = `이번 주 공사 중 · 예상 ${cur.grade} · ${cur.hours.toFixed(1)}시간`;
+        badge = `<span class="gb now" style="left:${pct(sx, 540)};top:${pct(sy + 34, 330)}">공사 중</span>`;
+      } else img = 'empty' + (k % 3);
+      return { d: i + j, badge, html: `<img src="${base}${img}.png" alt="" style="left:${pct(sx - 55, 540)};top:${pct(sy - 46, 330)};width:${pct(110, 540)}" ${tip ? `title="${esc(tip)}"` : ''}>` };
     });
-    cubes.sort((a, c) => a.i + a.j - (c.i + c.j) || a.k - c.k);
-    const col = (g) => (g[0] === 'A' ? ['#1D4ED8', '#1E3A8A', '#C7D5F8'] : g[0] === 'B' ? ['#4F78E3', '#2C4FB0', '#DCE5FB'] : g[0] === 'F' ? ['#9AA1AC', '#5B6270', '#E3E6EB'] : ['#8EA9F0', '#5D7BC9', '#E8EEFD']);
-    let faces = `<polygon points="${P([iso(-0.5, -0.5, 0), iso(W - 0.5, -0.5, 0), iso(W - 0.5, W - 0.5, 0), iso(-0.5, W - 0.5, 0)])}" style="fill:var(--line)"/>`;
-    for (const c of cubes) {
-      const { i, j, k } = c;
-      const top = P([iso(i, j, k + 1), iso(i + 1, j, k + 1), iso(i + 1, j + 1, k + 1), iso(i, j + 1, k + 1)]);
-      const left = P([iso(i, j + 1, k + 1), iso(i + 1, j + 1, k + 1), iso(i + 1, j + 1, k), iso(i, j + 1, k)]);
-      const right = P([iso(i + 1, j, k + 1), iso(i + 1, j + 1, k + 1), iso(i + 1, j + 1, k), iso(i + 1, j, k)]);
-      if (c.ghost) {
-        faces += `<g stroke="#0E1116" stroke-dasharray="3 2"><polygon points="${left}" fill="#FDE68A"/><polygon points="${right}" fill="#FACC15"/><polygon points="${top}" fill="#FEF3C7"/></g>`;
-      } else {
-        const [l, r, t] = col(c.g);
-        faces += `<g style="stroke:var(--card)"><polygon points="${left}" fill="${l}"/><polygon points="${right}" fill="${r}"/><polygon points="${top}" fill="${t}"/></g>`;
-      }
-    }
-    const maxH = Math.max(1, ...order.map((b) => b.h.length + (b === ghostPlot && ghost ? 1 : 0)));
-    const minX = -W * hw - 4, maxX = W * hw + 4, minY = -maxH * s - 6, maxY = W * s + 6;
-    return `<svg viewBox="${minX} ${minY} ${maxX - minX} ${maxY - minY}" width="100%" style="max-height:360px" role="img" aria-label="확정된 주 ${n}개로 지은 캠퍼스">${faces}</svg>`;
+    lots.sort((a, b) => a.d - b.d);
+    return `<div class="iso-campus" role="img" aria-label="확정된 주 ${weeks.length}개로 지은 캠퍼스"><img src="${base}base.png" alt="" style="left:0;top:0;width:100%">${lots.map((l) => l.html).join('')}${lots.map((l) => l.badge).join('')}</div>`;  //팻말은 건물에 가리지 않게 맨 위에
   }
 
   // ---------- 내 기록 ----------
@@ -165,9 +156,9 @@ export function createDash(opts) {
         ${worstH >= 0 ? `<div class="dnote">이번 주에는 <b>${worstH}시</b>대에 가장 많이 이탈했어요 (${dhMax}회)</div>` : ''}
       </div>
       <div class="panel">
-        <div class="ph"><h2>내 캠퍼스</h2><span class="sub">${weeks.length}층 완공 · 1층 공사 중</span></div>
-        <div class="campus">${campusSVG(weeks, true)}</div>
-        <div class="legend"><div><span style="background:#1D4ED8"></span>확정된 주의 학점마다 한 층씩 올라가요</div><div><span style="background:#FACC15;border:1px dashed var(--ink)"></span>이번 주 층은 월요일에 완공돼요</div></div>
+        <div class="ph"><h2>내 캠퍼스</h2><span class="sub">${weeks.length}동 완공 · 1동 공사 중</span></div>
+        <div class="campus">${campusArt(weeks, w)}</div>
+        <div class="legend"><div>학점이 확정될 때마다 건물이 한 동씩 들어서요. 20동이면 캠퍼스 완성!</div><div>이번 주 건물(${esc(buildingOf(weeks.length))})은 월요일 0시에 완공돼요</div></div>
       </div>
     </div>
     <div class="grid2">
@@ -324,20 +315,18 @@ export function createDash(opts) {
   function viewCampus() {
     const weeks = finalizedWeeks(ST.days);
     const w = weekReport(ST.days);
-    const counts = {};
-    weeks.forEach((x) => (counts[x.grade[0]] = (counts[x.grade[0]] || 0) + 1));
+    const built = weeks.filter((x) => x.grade !== 'F').length;
+    const nameAt = (k) => (weeks[k].grade === 'F' ? '공사 중단' : buildingOf(k));
     return `
-    <div class="h1row"><div><div class="sub">확정된 주마다 한 층</div><div class="h1">내 캠퍼스</div></div><div class="sub">A 학점 층은 진한 파랑, B는 중간, C·D는 연한 파랑, F는 회색</div></div>
-    <div class="grid2">
-      <div class="panel"><div class="campus" style="min-height:420px">${campusSVG(weeks, true, 34)}</div>
-        <div class="legend"><div><span style="background:#1D4ED8"></span>A 학점 ${counts.A || 0}층 · <span style="background:#4F78E3;margin-left:8px"></span>B 학점 ${counts.B || 0}층 · <span style="background:#8EA9F0;margin-left:8px"></span>C·D ${(counts.C || 0) + (counts.D || 0)}층</div><div><span style="background:#FACC15;border:1px dashed var(--ink)"></span>이번 주 층(예상 ${w.grade})은 월요일 0시에 완공돼요</div></div>
-      </div>
-      <div class="panel">
-        <div class="ph"><h2>층별 기록</h2><span class="sub">${weeks.length}층</span></div>
-        <div class="wk" style="color:var(--muted);font-size:12px"><span>주</span><span>순공</span><span>점수</span><span>학점</span></div>
-        <div class="wk" style="background:var(--yellow-soft);border-radius:8px;padding-left:8px"><span>이번 주 (공사 중)</span><span>${w.hours.toFixed(1)}시간</span><span class="mono">${w.total}</span><span class="mono">${w.grade}</span></div>
-        ${weeks.slice().reverse().map((x) => `<div class="wk"><span>${md(x.start)} 주</span><span>${x.hours.toFixed(1)}시간</span><span class="mono">${x.total}</span><span class="mono">${x.grade}</span></div>`).join('') || '<div class="empty">아직 확정된 주가 없어요. 이번 주를 마치면 첫 층이 올라가요.</div>'}
-      </div>
+    <div class="h1row"><div><div class="sub">학점이 확정된 주마다 건물 한 동</div><div class="h1">내 캠퍼스</div></div><div class="sub">${built}동 완공 · 20동이면 캠퍼스 완성</div></div>
+    <div class="panel" style="margin-bottom:16px"><div class="campus big">${campusArt(weeks, w)}</div>
+      <div class="legend"><div>건물 앞 팻말이 그 주의 학점이에요. F 학점 주는 공사가 멈춰 흙바닥으로 남아요.</div><div>이번 주 건물(${esc(buildingOf(weeks.length))} · 예상 ${w.grade})은 월요일 0시에 완공돼요. 건물에 마우스를 올리면 그 주 기록이 보여요.</div></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><h2>동별 기록</h2><span class="sub">${weeks.length}주</span></div>
+      <div class="wk" style="color:var(--muted);font-size:12px"><span>주 · 건물</span><span>순공</span><span>점수</span><span>학점</span></div>
+      <div class="wk" style="background:var(--yellow-soft);border-radius:8px;padding-left:8px"><span>이번 주 · ${esc(buildingOf(weeks.length))} (공사 중)</span><span>${w.hours.toFixed(1)}시간</span><span class="mono">${w.total}</span><span class="mono">${w.grade}</span></div>
+      ${weeks.map((x, k) => `<div class="wk"><span>${md(x.start)} 주 · ${esc(nameAt(k))}</span><span>${x.hours.toFixed(1)}시간</span><span class="mono">${x.total}</span><span class="mono">${x.grade}</span></div>`).reverse().join('') || '<div class="empty">아직 확정된 주가 없어요. 이번 주를 마치면 첫 건물(본관)이 들어서요.</div>'}
     </div>`;
   }
   function tick() {
