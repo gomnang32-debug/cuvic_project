@@ -33,7 +33,7 @@ export async function startServer({ demo = false, port, env = {} } = {}) {
   port ||= await freePort();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-test-'));
   const proc = spawn(process.execPath, [path.join(ROOT, 'server', 'server.js')], {
-    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir, DEMO: demo ? '1' : '0', ...env },
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dataDir, DEMO: demo ? '1' : '0', BUILD_NO_DOTENV: '1', ...env }, //테스트는 server/.env(실제 DB 키)를 읽지 않음
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';

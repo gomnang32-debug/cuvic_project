@@ -50,6 +50,13 @@ Render 기준 (다른 Node 호스팅도 같은 방식):
 3. 배포가 끝나면 `https://build-univ.onrender.com` 같은 주소가 생겨요. 이 주소가 사이트예요.
 4. 관리 화면: `https://…/admin?key=ADMIN_KEY값` (Render 환경변수에서 확인)
 
+### 시연 (내 노트북에서 실행, 배포 없이)
+1. `server/.env.example`을 `server/.env`로 복사하고 `SUPABASE_SECRET_KEY=` 뒤에 Supabase의 Secret key를 붙여 넣어요. (이 파일은 GitHub에 안 올라가요)
+2. `node server/server.js` → 로그에 `기록 저장소  Supabase (…)`, `시드 사용자  500명`이 보이면 준비 끝. 처음 한 번은 시드 500명과 지난 4주 기록을 Supabase에 넣느라 몇 초 걸려요.
+3. 브라우저에서 http://localhost:8787 (같은 와이파이의 다른 기기에서 보려면 `node server/server.js --lan`)
+4. 끌 때는 `Ctrl+C` — 남은 기록을 Supabase에 저장하고 꺼져요.
+- Supabase 무료 프로젝트는 일주일 넘게 안 쓰면 일시 정지돼요. 시연 전날 한 번 켜 보고, 서버가 "기록 저장소를 열지 못해서…"라며 안 뜨면 Supabase 대시보드에서 **Resume**을 눌러요.
+
 ### 기록 저장 (Supabase)
 Render 무료 요금제는 서버가 재시작·재배포되면 파일이 지워지므로, 기록은 Supabase(Postgres)에 저장해요.
 1. Supabase 프로젝트의 SQL Editor에서 `supabase/schema.sql`을 실행해 표 3개를 만들어요. (이미 `cuvic_project`에 만들어 둠)

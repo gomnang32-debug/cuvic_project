@@ -7,6 +7,7 @@
 //   인터넷 배포: HOST=0.0.0.0, PORT=(호스팅이 정함), ADMIN_KEY=(관리 비밀번호)
 //            기록 저장: SUPABASE_URL + SUPABASE_SECRET_KEY (Supabase, 권장) 또는 DATA_DIR=(영구 디스크 경로)
 //   조작 방지: TRUST_PROXY=1(프록시 뒤), REGISTER_LIMIT=20, DAY_CAP_HOURS=16, MIN_ACCOUNT_AGE_HOURS=0 (README 참고)
+import './env.js'; //server/.env (시연용 설정) — 다른 모듈보다 먼저
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
