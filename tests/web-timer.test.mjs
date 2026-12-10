@@ -275,7 +275,7 @@ test('게스트: 가입 없이 첫 화면(대항전)에서 공부 시작 → 기
   await page.close();
 });
 
-test('공부하기: "0부터 다시"는 큰 시계만 0으로, 오늘 누적 기록은 그대로 · 하루 목표를 이 화면에서 바꿈', async () => {
+test('공부하기: "초기화"는 큰 시계만 0으로, 오늘 누적 기록은 그대로 · 하루 목표를 이 화면에서 바꿈', async () => {
   const page = await openAndJoin();
   await page.clock.runFor(30_000);
   const before = (await todayOf(page)).focusSec;

@@ -343,7 +343,7 @@ function viewStudy() {
       <div class="prog"><div class="t"><span class="goal-pick">하루 목표 <select id="goalSel" aria-label="하루 목표">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map((h) => `<option value="${h * 60}" ${h * 60 === settings.goalMin ? 'selected' : ''}>${h}시간</option>`).join('')}</select></span><span id="goalTxt"></span></div><div class="b"><i id="goalBar"></i></div></div>
       <div class="prog combo"><div class="t"><span>25분 집중 콤보 · 학교 점수 +5</span><span id="comboTxt"></span></div><div class="b"><i id="comboBar"></i></div></div>
       <div id="extTab"></div>
-      <div class="go-row"><button class="btn go" id="go"></button><button class="btn line" id="resetT" title="오늘 쌓인 기록은 그대로 두고, 화면의 시계만 0부터 다시 세요">0부터 다시</button></div>
+      <div class="go-row"><button class="btn go" id="go"></button><button class="btn line" id="resetT" title="오늘 쌓인 기록은 그대로 두고, 화면의 시계만 0으로 초기화해요">초기화</button></div>
       <div class="how" id="how"></div>
     </div>
     <div class="side-col">
@@ -358,7 +358,7 @@ function viewStudy() {
     //누적 기록(오늘 합계·학점·학교 점수)은 그대로, 큰 시계만 지금부터 다시
     timer.base = { date: dateKey(), sec: shownToday() };
     saveTimer();
-    toast('시계를 0부터 다시 세요. 오늘 쌓인 기록은 그대로예요');
+    toast('시계를 초기화했어요. 오늘 쌓인 기록은 그대로예요');
     updateStudy(true);
   };
   updateStudy(true);
@@ -378,7 +378,7 @@ function updateStudy(force) {
   const d = days[dateKey()] || emptyDay();
   // 확장 프로그램 모드에서는 마지막 상태 이후 흐른 시간을 화면에서만 더해 보여줌
   const extra = linked && st === 'study' ? (Date.now() - ext.at) / 1000 : 0;
-  const base = timer.base?.date === dateKey() ? timer.base.sec : 0;          //'0부터 다시'를 누른 때의 오늘 합계
+  const base = timer.base?.date === dateKey() ? timer.base.sec : 0;          //초기화를 누른 때의 오늘 합계
   const t = hms(Math.max(0, d.focusSec + extra - base));
   $('#bigT').innerHTML = `${pad(t.h)}:${pad(t.m)}<small>:${pad(t.s)}</small>`;
   $('#bigLbl').textContent = base ? '이번 공부' : '오늘 공부 시간';
