@@ -34,8 +34,9 @@
 .tabnow .ttl { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 가입 */
-.join { max-width: 1080px; margin: 0 auto; }
-.join .cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.join { max-width: 720px; margin: 0 auto; }
+.join .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.privacy-link { font-size: 13px; color: var(--muted); align-self: flex-start; }
 .join .main { padding: 40px; display: flex; flex-direction: column; gap: 20px; }
 .join h1 { font-size: 34px; margin: 0; letter-spacing: -.02em; line-height: 1.25; }
 .join .lead { margin: -8px 0 0; color: var(--ink2); font-size: 15px; line-height: 1.6; }

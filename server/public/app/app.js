@@ -478,7 +478,7 @@ function schoolPicker(root, initial = '') {
     const hit = resolveSchool(v);
     if (hit) { hint.className = 'hint ok-hint'; hint.textContent = `✓ ${hit}`; }
     else if (st.requested && st.requested === v) { hint.className = 'hint pend-hint'; hint.textContent = '목록에 없는 학교예요. 등록 요청으로 시작하고, 승인되면 학교 대항전 점수에 더해져요.'; }
-    else { hint.className = 'hint'; hint.textContent = '전국 4년제 대학 목록에서 골라요. 줄임말도 돼요.'; }
+    else { hint.className = 'hint'; hint.textContent = ''; }
   };
   const open = (show) => { list.hidden = !show; box.setAttribute('aria-expanded', String(show)); };
   const draw = () => {
@@ -530,30 +530,23 @@ function viewJoin() {
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:28px"><span class="logo"><b>BUILD</b><span>대학교</span></span><button class="theme-btn" data-theme-toggle aria-label="라이트/다크 모드 전환">${$('.top .theme-btn').innerHTML}</button></div>
     <div class="cols">
       <form class="card main" id="joinForm" autocomplete="off">
-        <h1>공부한 시간이<br>학점이 되는 곳</h1>
-        <p class="lead">공부 시작을 누르고 이 탭을 열어 두면 순공 시간을 잽니다. 그 시간이 매주 학점이 되고, 우리 학교 점수가 되어 다른 학교와 겨뤄요.</p>
+        <h1>회원가입</h1>
         <div class="row2">${schoolField()}
-          <div class="field"><label for="dept">학과 <span class="hint" style="font-weight:400">(선택)</span></label><input class="input" id="dept" list="depts" placeholder="비워 둬도 돼요"><datalist id="depts">${DEPTS.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></div>
+          <div class="field"><label for="dept">학과 <span class="hint" style="font-weight:400">(선택)</span></label><input class="input" id="dept" list="depts" placeholder="예: 소프트웨어학부"><datalist id="depts">${DEPTS.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></div>
         </div>
         <div class="row2">
-          <div class="field"><label for="nick">이름 (닉네임)</label><input class="input" id="nick" maxlength="12" placeholder="랭킹에 보일 이름" autocomplete="username"><span class="hint">로그인할 때 써요. 실명 대신 닉네임으로.</span></div>
-          <div class="field"><label for="pw">비밀번호</label><input class="input" id="pw" type="password" minlength="4" maxlength="32" placeholder="4자 이상" autocomplete="new-password"><span class="hint">숫자만 4자리여도 돼요.</span></div>
+          <div class="field"><label for="nick">이름 (닉네임)</label><input class="input" id="nick" maxlength="12" placeholder="랭킹에 보일 이름" autocomplete="username"></div>
+          <div class="field"><label for="pw">비밀번호</label><input class="input" id="pw" type="password" minlength="4" maxlength="32" placeholder="4자 이상" autocomplete="new-password"></div>
         </div>
         <div class="consent">
           <label><input type="checkbox" id="agree"><span><b>[필수]</b> <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a>을 읽었고, 개인정보 수집·이용과 국외 보관(일본)에 동의해요.</span></label>
           <label><input type="checkbox" id="age14"><span><b>[필수]</b> 만 14세 이상이에요.</span></label>
+          <a class="privacy-link" href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a>
         </div>
         <div class="err" id="err" role="alert"></div>
         <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><button class="btn go" type="submit" id="joinBtn">가입하고 공부 시작</button><button type="button" class="linkbtn" id="loginBtn">이미 계정이 있어요 (로그인)</button><a class="linkbtn" href="#battle" id="guestBtn">가입 없이 둘러보기</a></div>
       </form>
-      <aside class="card side">
-        <div class="feat"><span class="n">1</span><div><b>순공 시간 = 학점</b>주 25시간이면 시간 점수 만점. 딴짓으로 탭을 벗어나면 집중도 점수가 깎여요.</div></div>
-        <div class="feat"><span class="n">2</span><div><b>학교 대항전</b>순공 1분이 우리 학교 1점. 매일 0시에 새 판이 열려요.</div></div>
-        <div class="feat"><span class="n">3</span><div><b>캠퍼스 짓기</b>학점이 확정될 때마다 내 캠퍼스에 건물이 한 동씩 들어서요. 20동이면 캠퍼스 완성.</div></div>
-        <div class="how" style="margin-top:8px">확장 프로그램(선택)을 설치하면 다른 탭에서 하는 공부도 자동으로 판별해서 잽니다. 설치돼 있으면 이 사이트와 자동으로 연결돼요.</div>
-      </aside>
     </div>
-    <div class="legal-foot"><a href="/privacy">개인정보 처리방침</a> · 각 대학과 관계없는 개인 프로젝트예요.</div>
   </div>`;
   const picker = schoolPicker($('#view'));
   $('#loginBtn').onclick = showLogin;
@@ -620,13 +613,13 @@ function viewSettings() {
     <div class="h1row"><div class="h1">설정</div></div>
     ${account ? '' : `<section class="card sec">
       <h2>게스트 모드</h2>
-      <div class="row"><div><b>기록은 이 브라우저에만 저장돼요</b><span class="hint">타이머·내 기록·학점·이탈 그래프·캠퍼스는 그대로 쓸 수 있어요. 가입하면 학교 대항전에 참여하고 다른 컴퓨터에서도 이어서 볼 수 있어요.</span></div><button class="btn" id="goJoin">가입 / 로그인</button></div>
+      <div class="row"><div><b>기록은 이 브라우저에만 저장돼요</b></div><button class="btn" id="goJoin" style="white-space:nowrap">가입 / 로그인</button></div>
       <div class="row"><span class="hint" style="font-size:14px">이 브라우저에 저장된 공부 기록을 모두 지워요. 되돌릴 수 없어요.</span><button class="btn danger" id="wipe">기록 지우기</button></div>
     </section>`}
     ${account ? `<section class="card sec">
       <h2>소속</h2>
       <div class="grid3">${schoolField()}
-        <div class="field"><label for="dept">학과 <span class="hint" style="font-weight:400">(선택)</span></label><input class="input" id="dept" list="depts" value="${esc(account.dept || '')}" placeholder="비워 둬도 돼요"><datalist id="depts">${DEPTS.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></div>
+        <div class="field"><label for="dept">학과 <span class="hint" style="font-weight:400">(선택)</span></label><input class="input" id="dept" list="depts" value="${esc(account.dept || '')}" placeholder="예: 소프트웨어학부"><datalist id="depts">${DEPTS.map((d) => `<option value="${esc(d)}">`).join('')}</datalist></div>
         <div class="field"><label for="nick">닉네임</label><input class="input" id="nick" maxlength="12" value="${esc(account.nickname)}"></div>
       </div>
       <button class="btn line" id="saveP">소속 저장</button>
@@ -635,8 +628,8 @@ function viewSettings() {
     <section class="card sec">
       <h2>공부</h2>
       <div class="row"><div><b>하루 목표</b></div><select class="input" id="goalMin">${[60, 120, 180, 240, 300, 360, 480].map((m) => `<option value="${m}" ${m === settings.goalMin ? 'selected' : ''}>${m / 60}시간</option>`).join('')}</select></div>
-      <div class="row"><div><b>자리 확인 간격</b><span class="hint">이 시간 동안 입력이 없으면 "아직 공부 중인가요?"를 물어봐요. (웹 타이머)</span></div><select class="input" id="checkMin">${[10, 25, 40, 60].map((m) => `<option value="${m}" ${m === settings.checkMin ? 'selected' : ''}>${m}분</option>`).join('')}</select></div>
-      <div class="row"><div><b>개강일</b><span class="hint">'n주차' 계산에 써요.</span></div><input class="input" type="date" id="sem" value="${settings.semesterStart}"></div>
+      <div class="row"><div><b>자리 확인 간격</b><span class="hint">이 시간 동안 입력이 없으면 "아직 공부 중인가요?"를 물어봐요.</span></div><select class="input" id="checkMin">${[10, 25, 40, 60].map((m) => `<option value="${m}" ${m === settings.checkMin ? 'selected' : ''}>${m}분</option>`).join('')}</select></div>
+      <div class="row"><div><b>개강일</b></div><input class="input" type="date" id="sem" value="${settings.semesterStart}"></div>
     </section>
     <section class="card sec">
       <h2>화면</h2>
