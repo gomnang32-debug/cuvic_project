@@ -62,7 +62,7 @@ function render() {
     $('#main').innerHTML = `
       <div class="welcome">
         <h1>공부한 시간이<br>학점이 되는 곳</h1>
-        <p class="sub" style="font-size:14px;margin:0">학교와 학과만 알려주면 바로 시작해요. 우리 학교 공부 시간으로 다른 학교와 겨뤄요.</p>
+        <p class="sub" style="font-size:15px;margin:0">학교와 학과만 알려주면 바로 시작해요. 우리 학교 공부 시간으로 다른 학교와 겨뤄요.</p>
         <button class="btn" id="start">시작하기</button>
       </div>`;
     $('#start').onclick = () => open('onboarding.html');
@@ -115,14 +115,14 @@ function render() {
         <div class="big">${wk.grade}</div>
         <div class="sub">현재 페이스 · ${wk.total}점</div>
         <div class="pbar"><i style="width:${pct}%"></i></div>
-        <div class="lbl" style="font-size:11px">${wk.hours.toFixed(1)} / ${TARGET_HOURS}시간</div>
+        <div class="lbl" style="font-size:13px">${wk.hours.toFixed(1)} / ${TARGET_HOURS}시간</div>
       </a>
       <a class="mini" href="#" id="toBattle">
         <div class="lbl">우리 학교 오늘</div>
-        ${sc?.pending ? `<div class="big" style="font-size:20px;padding:6px 0">${sc.rejected ? '등록 거절' : '등록 대기'}</div><div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sc.name)}</div><div class="lbl" style="font-size:11px;margin-top:4px">${sc.rejected ? '설정에서 학교를 다시 골라 주세요' : '승인되면 점수가 더해져요'}</div>`
-        : sc ? `<div style="display:flex;align-items:baseline;gap:6px"><span class="big">${sc.rank}위</span>${sc.delta > 0 ? `<span style="font-size:12px;font-weight:600;color:var(--blue)">▲ ${sc.delta}</span>` : sc.delta < 0 ? `<span style="font-size:12px;font-weight:600;color:var(--orange)">▼ ${-sc.delta}</span>` : ''}</div>
+        ${sc?.pending ? `<div class="big" style="font-size:20px;padding:6px 0">${sc.rejected ? '등록 거절' : '등록 대기'}</div><div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sc.name)}</div><div class="lbl" style="font-size:13px;margin-top:4px">${sc.rejected ? '설정에서 학교를 다시 골라 주세요' : '승인되면 점수가 더해져요'}</div>`
+        : sc ? `<div style="display:flex;align-items:baseline;gap:6px"><span class="big">${sc.rank}위</span>${sc.delta > 0 ? `<span style="font-size:13px;font-weight:600;color:var(--blue)">▲ ${sc.delta}</span>` : sc.delta < 0 ? `<span style="font-size:13px;font-weight:600;color:var(--orange)">▼ ${-sc.delta}</span>` : ''}</div>
         <div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sc.name)}</div>
-        <div class="lbl" style="font-size:11px;margin-top:4px">1인 평균으로는 ${sc.avgRank}위${sc.online ? '' : ' · 오프라인'}</div>`
+        <div class="lbl" style="font-size:13px;margin-top:4px">1인 평균으로는 ${sc.avgRank}위${sc.online ? '' : ' · 오프라인'}</div>`
         : `<div class="big">–</div><div class="sub">순위 불러오는 중</div>`}
       </a>
     </div>

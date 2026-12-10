@@ -132,13 +132,13 @@ export function createDash(opts) {
       <div class="panel col">
         <div class="lbl">통산 GPA</div>
         <div style="display:flex;align-items:baseline;gap:8px"><span class="kpi">${g == null ? '–' : g.toFixed(2)}</span><span class="sub" style="font-size:15px">/ 4.5</span></div>
-        <div style="font-size:14px;color:var(--ink2)">${weeks.length ? `확정된 ${weeks.length}주 평균 · 공부 0분인 주는 빼요` : '첫 학점은 다음 주 월요일에 확정돼요'}</div>
+        <div style="font-size:15px;color:var(--ink2)">${weeks.length ? `확정된 ${weeks.length}주 평균 · 공부 0분인 주는 빼요` : '첫 학점은 다음 주 월요일에 확정돼요'}</div>
         <div class="chips" style="margin-top:20px">${weeks.slice(-8).map((x) => `<span class="chip" title="${md(x.start)} 주 · ${x.hours.toFixed(1)}시간" style="background:${x.grade[0] === 'A' ? 'var(--inv)' : 'var(--soft)'};color:${x.grade[0] === 'A' ? 'var(--yellow)' : 'var(--ink)'};border:1px solid ${x.grade[0] === 'A' ? 'var(--inv-line)' : 'transparent'}">${x.grade}</span>`).join('')}</div>
       </div>
       <div class="panel col">
         <div class="lbl">오늘 공부 시간</div>
         <div class="kpi" id="todayKpi">${clock(today.focusSec).replace(/^0/, '')}</div>
-        <div style="font-size:14px;color:var(--ink2)">딴짓 이탈 ${today.distractions}회 · 공부 1시간당 ${rate.toFixed(1)}회 · 콤보 ${today.combos}회</div>
+        <div style="font-size:15px;color:var(--ink2)">딴짓 이탈 ${today.distractions}회 · 공부 1시간당 ${rate.toFixed(1)}회 · 콤보 ${today.combos}회</div>
         <div style="margin-top:auto;padding-top:16px"><span class="pill">${left > 0 ? `목표 ${dur(goal)}까지 ${dur(left)}` : `목표 ${dur(goal)} 달성`}</span></div>
       </div>
     </div>
@@ -149,16 +149,16 @@ export function createDash(opts) {
         <div class="days">${DOW.map((d, i) => `<span style="font-weight:${i === todayIdx ? 700 : 400}">${d}${i === todayIdx ? ' (오늘)' : ''}</span>`).join('')}</div>
         <div class="dlabel"><span>요일별 이탈</span><span class="sub">이번 주 ${w.distractions}회</span></div>
         <div class="dbars">${distBars}</div>
-        <div style="margin-top:28px;font-size:14px;font-weight:700">시간대별 · 이번 주 합계</div>
+        <div style="margin-top:28px;font-size:15px;font-weight:700">시간대별 · 이번 주 합계</div>
         <div class="hrow"><span class="hl">공부</span><div class="heat">${heat}</div></div>
         <div class="hrow"><span class="hl">이탈</span><div class="heat dheat">${dheat}</div></div>
         <div class="hrow"><span class="hl"></span><div class="heatx"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div></div>
         ${worstH >= 0 ? `<div class="dnote">이번 주에는 <b>${worstH}시</b>대에 가장 많이 이탈했어요 (${dhMax}회)</div>` : ''}
       </div>
       <div class="panel">
-        <div class="ph"><h2>내 캠퍼스</h2><span class="sub">${weeks.length}동 완공 · 1동 공사 중</span></div>
+        <div class="ph"><h2>내 캠퍼스</h2></div>
         <div class="campus">${campusArt(weeks, w)}</div>
-        <div class="legend"><div>학점이 확정될 때마다 건물이 한 동씩 들어서요. 20동이면 캠퍼스 완성!</div><div>이번 주 건물(${esc(buildingOf(weeks.length))})은 월요일 0시에 완공돼요</div></div>
+        
       </div>
     </div>
     <div class="grid2">
@@ -321,7 +321,7 @@ export function createDash(opts) {
     <div class="panel" style="margin-bottom:16px"><div class="campus big">${campusArt(weeks, w)}</div></div>
     <div class="panel">
       <div class="ph"><h2>동별 기록</h2><span class="sub">${weeks.length}주</span></div>
-      <div class="wk" style="color:var(--muted);font-size:12px"><span>주 · 건물</span><span>공부 시간</span><span>점수</span><span>학점</span></div>
+      <div class="wk" style="color:var(--muted);font-size:13px"><span>주 · 건물</span><span>공부 시간</span><span>점수</span><span>학점</span></div>
       <div class="wk" style="background:var(--yellow-soft);border-radius:8px;padding-left:8px"><span>이번 주 · ${esc(buildingOf(weeks.length))} (공사 중)</span><span>${w.hours.toFixed(1)}시간</span><span class="mono">${w.total}</span><span class="mono">${w.grade}</span></div>
       ${weeks.map((x, k) => `<div class="wk"><span>${md(x.start)} 주 · ${esc(nameAt(k))}</span><span>${x.hours.toFixed(1)}시간</span><span class="mono">${x.total}</span><span class="mono">${x.grade}</span></div>`).reverse().join('') }
     </div>`;

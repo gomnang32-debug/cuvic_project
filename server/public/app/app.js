@@ -618,7 +618,7 @@ function viewSettings() {
     ${account ? '' : `<section class="card sec">
       <h2>게스트 모드</h2>
       <div class="row"><div><b>기록은 이 브라우저에만 저장돼요</b></div><button class="btn" id="goJoin" style="white-space:nowrap">가입 / 로그인</button></div>
-      <div class="row"><span class="hint" style="font-size:14px">이 브라우저에 저장된 공부 기록을 모두 지워요. 되돌릴 수 없어요.</span><button class="btn danger" id="wipe">기록 지우기</button></div>
+      <div class="row"><span class="hint" style="font-size:15px">이 브라우저에 저장된 공부 기록을 모두 지워요. 되돌릴 수 없어요.</span><button class="btn danger" id="wipe">기록 지우기</button></div>
     </section>`}
     ${account ? `<section class="card sec">
       <h2>소속</h2>
@@ -645,7 +645,7 @@ function viewSettings() {
     </section>
     ${account ? `<section class="card sec">
       <h2>비밀번호</h2>
-      <p class="hint" style="font-size:14px;margin:4px 0 12px">로그인은 이름 + 비밀번호로 해요. 한 번에 한 컴퓨터에서만 로그인돼요.</p>
+      <p class="hint" style="font-size:15px;margin:4px 0 12px">로그인은 이름 + 비밀번호로 해요. 한 번에 한 컴퓨터에서만 로그인돼요.</p>
       <form class="login-form" id="pwForm" style="max-width:420px">
         ${account.hasPassword === false ? '' : '<input class="input" id="pwCur" type="password" placeholder="지금 비밀번호" autocomplete="current-password">'}
         <input class="input" id="pwNew" type="password" placeholder="새 비밀번호 (4자 이상, 숫자만도 돼요)" maxlength="32" autocomplete="new-password">
@@ -654,8 +654,8 @@ function viewSettings() {
     </section>
     <section class="card sec">
       <h2>계정</h2>
-      <div class="row"><span class="hint" style="font-size:14px">로그아웃해도 기록은 서버에 남아요. 이름과 비밀번호로 다시 로그인하면 이어져요.</span><button class="btn line" id="logout">로그아웃</button></div>
-      <div class="row"><span class="hint" style="font-size:14px">계정을 지우면 서버의 학점·공부 기록이 모두 지워지고 되돌릴 수 없어요. 마지막으로 쓴 날부터 1년이 지나도 자동으로 지워져요. <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></span><button class="btn danger" id="del">계정 삭제</button></div>
+      <div class="row"><span class="hint" style="font-size:15px">로그아웃해도 기록은 서버에 남아요. 이름과 비밀번호로 다시 로그인하면 이어져요.</span><button class="btn line" id="logout">로그아웃</button></div>
+      <div class="row"><span class="hint" style="font-size:15px">계정을 지우면 서버의 학점·공부 기록이 모두 지워지고 되돌릴 수 없어요. 마지막으로 쓴 날부터 1년이 지나도 자동으로 지워져요. <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></span><button class="btn danger" id="del">계정 삭제</button></div>
     </section>` : ''}
   </div>`;
   $('#goalMin').onchange = (e) => { settings.goalMin = +e.target.value; saveSettings(); };

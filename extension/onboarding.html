@@ -11,7 +11,7 @@
 <style>
   .page { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
   .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; }
-  .top .hint { font-size: 13px; }
+  .top .hint { font-size: 14px; }
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
   .main { padding: 40px; display: flex; flex-direction: column; gap: 22px; }
   h1 { font-size: 32px; margin: 0; letter-spacing: -.02em; }
@@ -23,15 +23,15 @@
   .go .btn { height: 52px; padding: 0 28px; font-size: 16px; border-radius: 10px; }
   .side { padding: 28px; display: flex; flex-direction: column; gap: 10px; }
   .side h2 { font-size: 18px; margin: 0 0 6px; }
-  .side h3 { font-size: 13px; margin: 6px 0 0; }
-  .li { display: flex; gap: 10px; font-size: 14px; color: var(--ink2); line-height: 1.45; }
+  .side h3 { font-size: 14px; margin: 6px 0 0; }
+  .li { display: flex; gap: 10px; font-size: 15px; color: var(--ink2); line-height: 1.45; }
   .li svg { flex-shrink: 0; margin-top: 2px; }
-  .note { background: var(--soft); border-radius: 10px; padding: 12px 14px; font-size: 13px; color: var(--ink2); line-height: 1.5; }
-  .err { color: var(--orange); font-size: 13px; min-height: 18px; }
+  .note { background: var(--soft); border-radius: 10px; padding: 12px 14px; font-size: 14px; color: var(--ink2); line-height: 1.5; }
+  .err { color: var(--orange); font-size: 14px; min-height: 18px; }
   .combo-wrap { position: relative; }
   .sug { position: absolute; top: 78px; left: 0; right: 0; z-index: 5; list-style: none; margin: 0; padding: 4px; background: var(--card); border: 1px solid var(--line2); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 320px; overflow: auto; }
   .sug li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 15px; }
-  .sug li small { color: var(--muted); font-size: 12px; }
+  .sug li small { color: var(--muted); font-size: 13px; }
   .sug li[aria-selected="true"], .sug li:hover { background: var(--soft); }
   .sug li.req { color: var(--blue); font-weight: 600; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
   .ok-hint { color: var(--green); }
@@ -58,7 +58,7 @@
         <div class="field"><label for="pw">비밀번호</label><input class="input" id="pw" type="password" minlength="4" maxlength="32" placeholder="4자 이상" autocomplete="new-password"><span class="hint">숫자만 4자리여도 돼요. 이미 사이트 계정이 있으면 사이트를 열면 자동으로 연결돼요.</span></div>
       </div>
       <div class="opt">
-        <div><b>학교·학과 랭킹에 참여하기</b><span class="hint" style="font-size:13px">내 공부 시간이 학교 점수에 더해져요. 끄면 점수를 보내지 않고, 설정에서 언제든 바꿀 수 있어요.</span></div>
+        <div><b>학교·학과 랭킹에 참여하기</b><span class="hint" style="font-size:14px">내 공부 시간이 학교 점수에 더해져요. 끄면 점수를 보내지 않고, 설정에서 언제든 바꿀 수 있어요.</span></div>
         <button type="button" class="switch" id="rank" role="switch" aria-checked="true" aria-label="랭킹 참여"></button>
       </div>
       <div class="vs" id="vs" hidden></div>
@@ -67,7 +67,7 @@
         <label><input type="checkbox" id="age14"><span><b>[필수]</b> 만 14세 이상이에요.</span></label>
       </div>
       <div class="err" id="err" role="alert"></div>
-      <div class="go"><button class="btn" type="submit" id="submit">공부 모드 시작하기</button><span class="hint" style="font-size:13px">툴바의 BUILD 아이콘으로 언제든 켜고 끌 수 있어요.</span></div>
+      <div class="go"><button class="btn" type="submit" id="submit">공부 모드 시작하기</button><span class="hint" style="font-size:14px">툴바의 BUILD 아이콘으로 언제든 켜고 끌 수 있어요.</span></div>
     </form>
     <aside class="card side">
       <h2>수집하는 정보</h2>
