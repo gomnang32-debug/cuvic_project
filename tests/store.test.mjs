@@ -135,3 +135,18 @@ test('시드 사용자: 시드 계정으로는 로그인할 수 없음', async (
     await s.stop();
   }
 });
+
+test('시드 사용자: 오늘 기록도 시작하자마자 Supabase에 저장됨', async () => {
+  const s = await startServer({ env: { ...env(), SEED_USERS: '30' } });
+  try {
+    await new Promise((r) => setTimeout(r, 1600));
+    const today = [...sb.tables.build_days.values()].filter((d) => d.date === todayKey() && d.user_id.startsWith('seed-'));
+    const { seedDay } = await import('../server/seed.js');
+    const ids = Array.from({ length: 30 }, (_, i) => 'seed-' + String(i + 1).padStart(4, '0'));
+    const expect = ids.filter((id) => seedDay(id, todayKey(), Date.now())).length;
+    assert.ok(expect > 0);
+    assert.ok(Math.abs(today.length - expect) <= 1, `오늘 공부한 시드 ${expect}명인데 저장된 오늘 기록은 ${today.length}개`);
+  } finally {
+    await s.stop();
+  }
+});

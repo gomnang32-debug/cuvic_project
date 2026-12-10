@@ -190,7 +190,6 @@ function seedToday(now = Date.now()) {
   if (seedCache.min !== min) {
     const date = dateKey(now), data = {};
     for (const id of seedIds) {
-      if (db.days[date]?.[id]) continue;                                    //(이미 저장된 게 있으면 그걸 씀)
       const d = seedDay(id, date, now);
       if (d) data[id] = d;
     }
@@ -218,22 +217,29 @@ function syncSeeds(now = Date.now()) {
   if (added || removed || filled) console.log(`  시드 사용자: ${seedIds.length}명 (추가 ${added} · 삭제 ${removed} · 지난 기록 ${filled}개 채움)`);
   save();
 }
-/** 1분마다: 날짜가 바뀌면 어제 시드 기록을 확정해 저장하고, 가끔 시드 소식을 남김 */
+/** 1분마다: 날짜가 바뀌면 어제 시드 기록을 확정해 저장하고, 오늘 기록은 10분마다 Supabase에 저장, 가끔 시드 소식을 남김 */
 let seedDate = dateKey();
 let seedPrev = {};
+let seedSavedMin = -Infinity;
+const SEED_SAVE_MIN = 10;                                                   //오늘 시드 기록 저장 간격 (분)
 function seedTick(now = Date.now()) {
   if (!seedIds.length) return;
   const today = dateKey(now);
   if (today !== seedDate) {
     for (const id of seedIds) {
-      const d = seedDay(id, seedDate);
-      if (d && !db.days[seedDate]?.[id]) (db.days[seedDate] ||= dict())[id] = { ...d, studying: false };
+      const d = seedDay(id, seedDate);                                      //어제 하루 전체로 확정
+      if (d) (db.days[seedDate] ||= dict())[id] = { ...d, studying: false };
     }
     seedDate = today;
     seedPrev = {};
     save();
   }
   const cur = seedToday(now);
+  if (now / 60000 - seedSavedMin >= SEED_SAVE_MIN) {
+    seedSavedMin = now / 60000;
+    const day = (db.days[today] ||= dict());
+    for (const [id, d] of Object.entries(cur)) day[id] = d;                 //오늘 기록도 저장소에 남김
+  }
   const first = !Object.keys(seedPrev).length;
   for (const [id, d] of Object.entries(cur)) {
     const p = seedPrev[id];
@@ -488,6 +494,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 syncSeeds();
+seedTick();                                                                 //시작하자마자 오늘 시드 기록도 저장
 sweep();
 setInterval(sweep, 6 * 3600 * 1000).unref();
 setInterval(seedTick, 60 * 1000).unref();                                //6시간마다 보관 기간 정리
