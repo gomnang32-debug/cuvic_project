@@ -3,8 +3,7 @@
 //   옵션:  --lan(같은 와이파이 친구와 대결)  --reset(모든 점수·가입 기록 지우고 시작)
 //          PORT=8787
 //   사이트:  http://localhost:8787   (공부 타이머 · 내 기록 · 대항전 · 캠퍼스)
-//   학교 등록 요청 관리: http://localhost:8787/admin  (이 PC에서만, 또는 ADMIN_KEY 설정 시 /admin?key=…)
-//   인터넷 배포: HOST=0.0.0.0, PORT=(호스팅이 정함), ADMIN_KEY=(관리 비밀번호)
+//   관리자 페이지: http://localhost:8787/admin  (비밀번호 ADMIN_PASSWORD, 기본 1234)
 //            기록 저장: SUPABASE_URL + SUPABASE_SECRET_KEY (Supabase, 권장) 또는 DATA_DIR=(영구 디스크 경로)
 //   조작 방지: TRUST_PROXY=1(프록시 뒤), REGISTER_LIMIT=20, DAY_CAP_HOURS=16, MIN_ACCOUNT_AGE_HOURS=0 (README 참고)
 import './env.js'; //server/.env (시연용 설정) — 다른 모듈보다 먼저
@@ -23,7 +22,7 @@ const DIR = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || (process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1');
 const DATA_DIR = process.env.DATA_DIR || path.join(DIR, 'data');
-const ADMIN_KEY = process.env.ADMIN_KEY || '';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '1234';              //관리자 페이지 비밀번호
 const TRUST_PROXY = process.env.TRUST_PROXY === '1'; // 프록시(호스팅) 뒤에서 돌 때만 x-forwarded-for를 믿음
 const REGISTER_LIMIT = Number(process.env.REGISTER_LIMIT || 20); // IP 하나당 1시간에 가입 가능한 계정 수
 const DAY_CAP = Number(process.env.DAY_CAP_HOURS || 16) * 3600; // 1인 하루 순공 상한 (사람이 실제로 할 수 있는 만큼)
@@ -109,7 +108,7 @@ const STUDYING_TTL = 2.5 * 60 * 1000; // 2.5분 동안 소식 없으면 '공부 
 function realUsers(date, now) {
   const day = { ...(db.days[date] || {}), ...(date === dateKey(now) ? seedToday(now) : {}) }; //오늘이면 시드 사용자 기록도 합침
   return Object.entries(day)
-    .filter(([id]) => db.users[id] && db.users[id].ranking !== false && schoolStatus(db.users[id].school) === 'ok')
+    .filter(([id]) => db.users[id] && db.users[id].ranking !== false && schoolStatus(db.users[id].school) === 'ok' && (db.config.seeds || !isSeed(id, db.users[id])))
     .map(([id, d]) => {
       const u = db.users[id];
       const counts = now - (u.createdAt || 0) >= MIN_ACCOUNT_AGE; // false면 순위 목록에는 보이지만 학교 총점에는 안 들어감
@@ -123,12 +122,17 @@ function pushEvent(date, school, text, uid) {
   db.events[date].length = Math.min(db.events[date].length, 50);
 }
 
+/** 화면에 보낼 소식: 주인 ID는 빼고, 데모 데이터를 껐으면 시드 사용자 소식도 뺌 */
+function shownEvents(date) {
+  return (db.events[date] || []).filter((e) => db.config.seeds || !(e.uid && isSeed(e.uid, db.users[e.uid]))).map(({ uid, ...e }) => e);
+}
+
 function league(date, q = {}) {
   const now = Date.now();
   const u = own(db.users, q.userId) ? db.users[q.userId] : null;
   const school = u ? u.school : q.school && canonicalSchool(q.school);
   const status = school ? schoolStatus(school) : null;
-  const lg = buildLeague({ date, now, demo: false, real: realUsers(date, now), school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: (db.events[date] || []).map(({ uid, ...e }) => e) }); //소식 주인 ID는 화면에 보내지 않음
+  const lg = buildLeague({ date, now, demo: false, real: realUsers(date, now), school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: shownEvents(date) }); //소식 주인 ID는 화면에 보내지 않음
   return { ...lg, period: 'day', ends: kstMidnight(now) + 86400000, me: school ? { school, schoolStatus: status } : null };
 }
 
@@ -154,7 +158,7 @@ function leagueMonth(date, q = {}) {
       if (d === today) x.studying = r.studying;
     }
   }
-  const lg = buildLeague({ date, now, demo: false, real: [...sum.values()], school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: (db.events[today] || []).map(({ uid, ...e }) => e) });
+  const lg = buildLeague({ date, now, demo: false, real: [...sum.values()], school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: shownEvents(today) });
 
   const [y, m] = date.split('-').map(Number);
   const ends = parseKey(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`).getTime();
@@ -221,6 +225,11 @@ function checkPw(u, pw) {
   const a = Buffer.from(u.pw.hash, 'hex'), b = Buffer.from(hashPw(pw, u.pw.salt).hash, 'hex');
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+/** 길이가 달라도 시간이 새지 않게 비교 (관리자 비밀번호) */
+function safeEqual(a, b) {
+  const h = (x) => crypto.createHash('sha256').update(String(x)).digest();
+  return crypto.timingSafeEqual(h(a), h(b));
+}
 /** 새 로그인 토큰을 발급. 이전 토큰은 바로 무효 → 가장 최근에 로그인한 기기만 쓸 수 있음 */
 function newSession(u) {
   const token = crypto.randomBytes(18).toString('hex');
@@ -260,6 +269,7 @@ let seedIds = [];
 let seedCache = { min: -1, data: {} };
 /** 오늘 시드 사용자 기록 (1분 단위로 다시 계산) */
 function seedToday(now = Date.now()) {
+  if (!db.config.seeds) return {};                                          //관리자 페이지에서 데모 데이터를 껐으면 없음
   const min = Math.floor(now / 60000);
   if (seedCache.min !== min) {
     const date = dateKey(now), data = {};
@@ -288,7 +298,6 @@ function syncSeeds(now = Date.now()) {
       if (d) { (db.days[date] ||= dict())[id] = { ...d, studying: false }; filled++; }
     }
   }
-  if (added || removed || filled) console.log(`  시드 사용자: ${seedIds.length}명 (추가 ${added} · 삭제 ${removed} · 지난 기록 ${filled}개 채움)`);
   save();
 }
 /** 1분마다: 날짜가 바뀌면 어제 시드 기록을 확정해 저장하고, 오늘 기록은 10분마다 Supabase에 저장, 가끔 시드 소식을 남김 */
@@ -297,7 +306,7 @@ let seedPrev = {};
 let seedSavedMin = -Infinity;
 const SEED_SAVE_MIN = 10;                                                   //오늘 시드 기록 저장 간격 (분)
 function seedTick(now = Date.now()) {
-  if (!seedIds.length) return;
+  if (!seedIds.length || !db.config.seeds) return;
   const today = dateKey(now);
   if (today !== seedDate) {
     for (const id of seedIds) {
@@ -526,6 +535,11 @@ const routes = {
   },
 
   // ----- 학교 등록 요청 관리 (이 PC에서만) -----
+  'GET /api/admin/config': () => ({ seeds: db.config.seeds, seedUsers: seedIds.length }),
+  'POST /api/admin/config': (b) => {
+    if (typeof b.seeds === 'boolean') { db.config.seeds = b.seeds; seedCache = { min: -1, data: {} }; save(); }
+    return { seeds: db.config.seeds, seedUsers: seedIds.length };
+  },
   'GET /api/admin/requests': () => ({
     requests: Object.entries(db.schools.requests).map(([key, r]) => ({ key, name: r.name, count: r.users.length, status: r.status, into: r.into, ts: r.ts })).sort((a, b) => b.ts - a.ts),
     approved: Object.keys(db.schools.approved),
@@ -562,9 +576,8 @@ function serveFile(res, file) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method === 'OPTIONS') return sendJSON(res, 204, {});
-  const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && !req.headers['x-forwarded-for'];
-  const admin = local || (ADMIN_KEY && (url.searchParams.get('key') === ADMIN_KEY || req.headers['x-admin-key'] === ADMIN_KEY));
-  if (url.pathname.startsWith('/api/admin') && !admin) return sendJSON(res, 403, { error: '관리 권한이 없어요' });
+  const admin = typeof req.headers['x-admin-key'] === 'string' && safeEqual(req.headers['x-admin-key'], ADMIN_PASSWORD);
+  if (url.pathname.startsWith('/api/admin') && !admin) return sendJSON(res, 403, { error: '비밀번호가 맞지 않아요' });
   const fn = routes[`${req.method} ${url.pathname}`];
   if (fn) {
     try {
@@ -576,8 +589,7 @@ const server = http.createServer(async (req, res) => {
       return sendJSON(res, 500, { error: String(e) });
     }
   }
-  if (req.method === 'GET' && url.pathname === '/admin') {
-    if (!admin) return sendJSON(res, 403, { error: '관리 권한이 없어요' });
+  if (req.method === 'GET' && url.pathname === '/admin') {                 //페이지는 누구나 열 수 있고, 안에서 비밀번호를 물어봄
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(DIR, 'public', 'admin.html')));
   }
@@ -620,7 +632,7 @@ setInterval(seedTick, 60 * 1000).unref();                                //6시�
 
 server.listen(PORT, HOST, () => {
   console.log(`\n  BUILD 대학교 사이트       http://localhost:${PORT}`);
-  console.log(`  학교 등록 요청 관리      http://localhost:${PORT}/admin`);
+  console.log(`  관리자 페이지           http://localhost:${PORT}/admin`);
   console.log(`  기록 저장소             ${store.name}`);
-  console.log(`  시드 사용자             ${SEED_USERS ? SEED_USERS + '명' : '없음 (SEED_USERS)'}\n`);
+  console.log('');
 });

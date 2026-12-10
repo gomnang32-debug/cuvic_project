@@ -4,7 +4,7 @@
 import { createDash, VIEW_TITLES } from '/lib/dash-core.js';
 import { resolveSchool, searchSchools, ALL_SCHOOLS } from '/lib/schools.js';
 import { DEPTS, ranked, userScore } from '/lib/sim.js';
-import { dateKey, pad, hms, dur, fmtNum, hourOf, ymd } from '/lib/util.js';
+import { dateKey, pad, hms, dur, fmtNum, hourOf, ymd, clock } from '/lib/util.js';
 import { weekReport, defaultSemesterStart, TARGET_HOURS } from '/lib/grade.js';
 import { mergeToday, deduct, gross } from '/lib/daysync.js';
 
@@ -22,7 +22,7 @@ const AWAY_COUNT = 30; // 30초 넘게 비우면 이탈 1회
 const emptyDay = () => ({ focusSec: 0, awaySec: 0, hours: new Array(24).fill(0), dhours: new Array(24).fill(0), distractions: 0, combos: 0 });
 
 let account = LS.get(K.account, null);
-let settings = { goalMin: 240, checkMin: 25, semesterStart: defaultSemesterStart(), ...LS.get(K.settings, {}) };
+let settings = { goalMin: 240, checkMin: 60, semesterStart: defaultSemesterStart(), ...LS.get(K.settings, {}) };
 let localDays = LS.get(K.days, {});
 let serverDays = {};
 let LG = null;                                                           //하루 리그
@@ -54,7 +54,7 @@ function modal(html) {
 function saveAccount(a) { account = a; a ? LS.set(K.account, a) : LS.del(K.account); postExt('hello', { account }); }
 function saveSettings() { LS.set(K.settings, settings); }
 const saveDays = () => LS.set(K.days, localDays);
-const saveTimer = () => LS.set(K.timer, { running: timer.running, comboSec: timer.comboSec });
+const saveTimer = () => LS.set(K.timer, { running: timer.running, comboSec: timer.comboSec, base: timer.base });
 
 // ---------- 확장 프로그램 연결 ----------
 function postExt(type, data = {}) { window.postMessage({ source: 'build-site', type, ...data }, location.origin); }
@@ -155,7 +155,7 @@ function loop() {
     } else if (!timer.checking) leaveTab(now); // 자리 확인 중에는 시간만 멈추고 이탈로 세지 않음
   }
   timer.lastTs = now;
-  const keep = (settings.checkMin + 6) * 60 * 1000; // 자리 확인(25분) + 답 기다림(5분)보다 조금 길게
+  const keep = (settings.checkMin + 6) * 60 * 1000; // 자리 확인 간격 + 답 기다림(5분)보다 조금 길게
   if (timer.recent.length && now - timer.recent[0][0] > keep) timer.recent = timer.recent.filter((x) => now - x[0] < keep);
   if (view === 'study') updateStudy();
   else if (dash) { dash.tick(); if (view === 'battle') updateMini(); }
@@ -164,7 +164,7 @@ function loop() {
 // 자리 확인: 입력이 오래 없으면 물어봄 (책으로 공부 중이면 '계속')
 function openCheck() {
   timer.checking = true;
-  const m = modal(`<h2>아직 공부 중인가요?</h2><p>${settings.checkMin}분 동안 이 화면에 입력이 없었어요.<br>책이나 노트로 공부 중이었다면 계속을 눌러 주세요. 답이 없으면 5분 뒤 멈춰요.</p><button class="btn go" id="chkYes">계속 공부하기</button><button class="btn line" id="chkNo">여기서 멈추기</button>`);
+  const m = modal(`<h2>아직 공부 중인가요?</h2><p>${settings.checkMin < 60 ? settings.checkMin + '분' : settings.checkMin / 60 + '시간'} 동안 이 화면에 입력이 없었어요.<br>책이나 노트로 공부 중이었다면 계속을 눌러 주세요. 답이 없으면 5분 뒤 멈춰요.</p><button class="btn go" id="chkYes">계속 공부하기</button><button class="btn line" id="chkNo">여기서 멈추기</button>`);
   const close = (keep, noAnswer) => {
     clearTimeout(openCheck.t);
     if (noAnswer) undoSinceLastInput();
@@ -337,12 +337,13 @@ function viewStudy() {
   <div class="study">
     <div class="card timer-card" id="tcard">
       <div class="chip-state" id="chip"></div>
-      <div class="lbl">오늘 공부 시간</div>
+      <div class="lbl" id="bigLbl">오늘 공부 시간</div>
       <div class="big-timer" id="bigT">00:00<small>:00</small></div>
-      <div class="prog"><div class="t"><span>하루 목표 ${dur(settings.goalMin * 60)}</span><span id="goalTxt"></span></div><div class="b"><i id="goalBar"></i></div></div>
+      <div class="sub" id="dayTotal" style="margin:-4px 0 14px;font-size:15px"></div>
+      <div class="prog"><div class="t"><span class="goal-pick">하루 목표 <select id="goalSel" aria-label="하루 목표">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map((h) => `<option value="${h * 60}" ${h * 60 === settings.goalMin ? 'selected' : ''}>${h}시간</option>`).join('')}</select></span><span id="goalTxt"></span></div><div class="b"><i id="goalBar"></i></div></div>
       <div class="prog combo"><div class="t"><span>25분 집중 콤보 · 학교 점수 +5</span><span id="comboTxt"></span></div><div class="b"><i id="comboBar"></i></div></div>
       <div id="extTab"></div>
-      <div class="go-row"><button class="btn go" id="go"></button></div>
+      <div class="go-row"><button class="btn go" id="go"></button><button class="btn line" id="resetT" title="오늘 쌓인 기록은 그대로 두고, 화면의 시계만 0부터 다시 세요">0부터 다시</button></div>
       <div class="how" id="how"></div>
     </div>
     <div class="side-col">
@@ -352,9 +353,22 @@ function viewStudy() {
     </div>
   </div>`;
   $('#go').onclick = () => (stateNow() === 'off' ? start() : stop());
+  $('#goalSel').onchange = (e) => { settings.goalMin = +e.target.value; saveSettings(); updateStudy(true); };
+  $('#resetT').onclick = () => {
+    //누적 기록(오늘 합계·학점·학교 점수)은 그대로, 큰 시계만 지금부터 다시
+    timer.base = { date: dateKey(), sec: shownToday() };
+    saveTimer();
+    toast('시계를 0부터 다시 세요. 오늘 쌓인 기록은 그대로예요');
+    updateStudy(true);
+  };
   updateStudy(true);
 }
 
+/** 화면에 보이는 오늘 공부 시간 (확장 프로그램 모드면 마지막 상태 이후 흐른 시간까지) */
+function shownToday() {
+  const d = allDays()[dateKey()] || emptyDay();
+  return d.focusSec + (extLinked() && stateNow() === 'study' ? (Date.now() - ext.at) / 1000 : 0);
+}
 let lastSig = '';
 function updateStudy(force) {
   if (!$('#bigT')) return;
@@ -364,8 +378,11 @@ function updateStudy(force) {
   const d = days[dateKey()] || emptyDay();
   // 확장 프로그램 모드에서는 마지막 상태 이후 흐른 시간을 화면에서만 더해 보여줌
   const extra = linked && st === 'study' ? (Date.now() - ext.at) / 1000 : 0;
-  const t = hms(d.focusSec + extra);
+  const base = timer.base?.date === dateKey() ? timer.base.sec : 0;          //'0부터 다시'를 누른 때의 오늘 합계
+  const t = hms(Math.max(0, d.focusSec + extra - base));
   $('#bigT').innerHTML = `${pad(t.h)}:${pad(t.m)}<small>:${pad(t.s)}</small>`;
+  $('#bigLbl').textContent = base ? '이번 공부' : '오늘 공부 시간';
+  $('#dayTotal').textContent = base ? `오늘 합계 ${clock(d.focusSec + extra)}` : '';
   const goal = settings.goalMin * 60;
   $('#goalBar').style.width = Math.min(100, ((d.focusSec + extra) / goal) * 100) + '%';
   $('#goalTxt').textContent = d.focusSec >= goal ? '달성!' : `${dur(goal - d.focusSec)} 남음`;
@@ -383,10 +400,10 @@ function updateStudy(force) {
   const on = st !== 'off';
   $('#go').textContent = on ? '공부 멈추기' : '공부 시작';
   $('#go').classList.toggle('stop', on);
-  $('#modeNote').innerHTML = linked ? '<span class="badge"><span class="dot live" style="width:8px;height:8px;background:var(--live);color:var(--live)"></span>확장 프로그램으로 자동 판별 중</span>' : '<span class="badge">웹 타이머 · 이 탭에 있는 시간만 재요</span>';
+  $('#modeNote').innerHTML = linked ? '<span class="badge"><span class="dot live" style="width:8px;height:8px;background:var(--live);color:var(--live)"></span>확장 프로그램으로 자동 판별 중</span>' : '';
   $('#how').innerHTML = linked
     ? '<b>확장 프로그램이 자동으로 재는 중이에요.</b> 인강·LMS·백준·노션처럼 공부로 판별된 탭에 있는 시간만 더하고, 딴짓 탭은 빼요. 이 사이트는 닫아 둬도 돼요.'
-    : `<b>이 탭을 열어 둔 채로 공부하세요.</b> 다른 탭이나 프로그램으로 넘어가면 시간이 멈추고, ${AWAY_COUNT}초 넘게 비우면 이탈 1회예요. 책으로 공부할 땐 그냥 켜 두면 되고, ${settings.checkMin}분 동안 입력이 없으면 "공부 중인가요?"를 물어봐요.`;
+    : `<b>이 탭을 열어 둔 채로 공부하세요.</b> 다른 탭이나 프로그램으로 넘어가면 시간이 멈추고, ${AWAY_COUNT}초 넘게 비우면 이탈 1회예요. 책으로 공부할 땐 그냥 켜 두면 되고, ${settings.checkMin < 60 ? settings.checkMin + '분' : settings.checkMin / 60 + '시간'} 동안 입력이 없으면 "공부 중인가요?"를 물어봐요.`;
   const tab = linked && ext.status.tab;
   $('#extTab').innerHTML = tab && on ? `<div class="tabnow"><span class="lbl">지금 탭</span><span class="ttl">${esc(tab.title || '브라우저')}</span><span class="tag">${esc(tab.source || tab.label || '')}</span></div>` : '';
 
@@ -459,7 +476,7 @@ function updateMini(force) {
   const on = st !== 'off';
   $('#mGo').textContent = on ? '공부 멈추기' : '공부 시작';
   $('#mGo').classList.toggle('stop', on);
-  $('#mNote').textContent = linked ? (tab && on ? `지금 탭: ${tab.title || '브라우저'}` : '확장 프로그램으로 자동 판별 중') : account ? '웹 타이머 · 이 탭에 있는 시간만 재요' : '';
+  $('#mNote').textContent = linked ? (tab && on ? `지금 탭: ${tab.title || '브라우저'}` : '확장 프로그램으로 자동 판별 중') : '';
 }
 
 function showExtGuide() {
@@ -632,7 +649,7 @@ function viewSettings() {
     <section class="card sec">
       <h2>공부</h2>
       <div class="row"><div><b>하루 목표</b></div><select class="input" id="goalMin">${[60, 120, 180, 240, 300, 360, 480].map((m) => `<option value="${m}" ${m === settings.goalMin ? 'selected' : ''}>${m / 60}시간</option>`).join('')}</select></div>
-      <div class="row"><div><b>자리 확인 간격</b><span class="hint">이 시간 동안 입력이 없으면 "아직 공부 중인가요?"를 물어봐요.</span></div><select class="input" id="checkMin">${[10, 25, 40, 60].map((m) => `<option value="${m}" ${m === settings.checkMin ? 'selected' : ''}>${m}분</option>`).join('')}</select></div>
+      <div class="row"><div><b>자리 확인 간격</b><span class="hint">이 시간 동안 입력이 없으면 "아직 공부 중인가요?"를 물어봐요.</span></div><select class="input" id="checkMin">${[10, 25, 40, 60, 90, 120].map((m) => `<option value="${m}" ${m === settings.checkMin ? 'selected' : ''}>${m < 60 ? m + '분' : m / 60 + '시간'}</option>`).join('')}</select></div>
       <div class="row"><div><b>개강일</b></div><input class="input" type="date" id="sem" value="${settings.semesterStart}"></div>
     </section>
     <section class="card sec">
@@ -738,7 +755,7 @@ dash = createDash({
   startLabel: '공부 시작하고 참전하기',
   comboHint: '25분 연속 공부',
   period: settings.period,                                                //대항전 하루/한 달 (마지막으로 고른 것)
-  onPeriod: (p) => { settings.period = p; saveSettings(); },
+  onPeriod: (p) => { settings.period = p; saveSettings(); if (view === 'battle') renderMini(); },
   onStart: () => start(),                                                //대항전 화면 아래 '오늘의 공부'에서 바로 보임
   onJoin: () => { location.hash = '#join'; },
   studySlot: true,

@@ -16,10 +16,12 @@ after(async () => {
 });
 
 /** 사이트를 열고 화면에서 직접 가입 (가입하면 바로 공부가 시작됨) */
-async function openAndJoin(nick) {
+async function openAndJoin(nick = '테스트' + Math.random().toString(36).slice(2, 8)) {
   const page = await browser.newPage();
   // 이 탭이 '보고 있는 탭'인지 여부를 테스트에서 조절할 수 있게 함 (실제 탭 전환 대신)
   await page.addInitScript(() => {
+    //자리 확인 간격 테스트는 25분 기준 (기본값은 1시간)
+    if (!localStorage.getItem('build-web-settings')) localStorage.setItem('build-web-settings', JSON.stringify({ checkMin: 25 }));
     window.__focus = true;
     document.hasFocus = () => window.__focus;
   });
@@ -264,10 +266,27 @@ test('게스트: 가입 없이 첫 화면(대항전)에서 공부 시작 → 기
   await page.waitForSelector('.campus .iso-campus img');
   await page.evaluate(() => (location.hash = '#settings'));
   await page.waitForSelector('#goJoin');
+  assert.equal(await page.inputValue('#checkMin'), '60', '자리 확인 간격 기본값이 1시간이 아님');
   //가입 화면에서 둘러보기로 돌아갈 수 있음
   await page.click('#goJoin');
   await page.waitForSelector('#guestBtn');
   await page.click('#guestBtn');
   await page.waitForSelector('#hero');
+  await page.close();
+});
+
+test('공부하기: "0부터 다시"는 큰 시계만 0으로, 오늘 누적 기록은 그대로 · 하루 목표를 이 화면에서 바꿈', async () => {
+  const page = await openAndJoin();
+  await page.clock.runFor(30_000);
+  const before = (await todayOf(page)).focusSec;
+  assert.ok(before >= 25);
+  await page.click('#resetT');
+  assert.match(await page.textContent('#bigT'), /^00:00:0\d/);
+  assert.match(await page.textContent('#dayTotal'), /오늘 합계/);
+  await page.clock.runFor(10_000);
+  assert.match(await page.textContent('#bigT'), /^00:00:(0[8-9]|1\d)/);
+  assert.ok((await todayOf(page)).focusSec >= before + 8, '누적 기록이 줄어듦');
+  await page.selectOption('#goalSel', '360');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('build-web-settings')).goalMin), 360);
   await page.close();
 });

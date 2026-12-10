@@ -25,7 +25,7 @@ test('Supabase 저장: 서버를 껐다 켜도 계정·오늘 기록·학교 요
     assert.equal(r.status, 200, '재시작 뒤 로그인 실패');
     assert.equal(r.json.days[todayKey()].focusSec, before.focusSec);
     assert.equal((await me(s2, odd)).status, 200);
-    const admin = (await api(s2.url, '/api/admin/requests')).json; // 127.0.0.1 이라 관리 권한
+    const admin = (await api(s2.url, '/api/admin/requests')).json; // 기본 관리자 비밀번호
     assert.ok(JSON.stringify(admin).includes('없는대학교'), '학교 등록 요청이 사라짐');
   } finally {
     await s2.stop();

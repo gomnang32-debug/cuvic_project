@@ -12,12 +12,12 @@
 // Supabase 테이블 (supabase/schema.sql)
 //   build_users(id, data)        — 사용자 1명 = 1행
 //   build_days(date, user_id, data) — 사용자 하루 기록 1개 = 1행
-//   build_meta(key, value)       — 'schools', 'ranks', 'events:YYYY-MM-DD'
+//   build_meta(key, value)       — 'schools', 'ranks', 'config', 'events:YYYY-MM-DD'
 import fs from 'node:fs';
 import path from 'node:path';
 
 const dict = (o = {}) => Object.assign(Object.create(null), o);
-export const emptyDb = () => ({ users: dict(), days: dict(), events: dict(), ranks: dict(), schools: { approved: dict(), requests: dict() } });
+export const emptyDb = () => ({ users: dict(), days: dict(), events: dict(), ranks: dict(), schools: { approved: dict(), requests: dict() }, config: { seeds: true } });
 
 /** 읽어 온 기록을 프로토타입 없는 객체로 정리 ('__proto__' 같은 키로 Object.prototype을 못 건드리게) */
 function normalize(raw) {
@@ -25,6 +25,7 @@ function normalize(raw) {
   for (const k of ['users', 'days', 'events', 'ranks']) db[k] = dict(db[k]);
   for (const k of Object.keys(db.days)) db.days[k] = dict(db.days[k]);
   db.schools = { approved: dict(db.schools?.approved), requests: dict(db.schools?.requests) };
+  db.config = { seeds: true, ...(db.config || {}) };                     //관리자 설정 (데모 데이터 켜기/끄기)
   return db;
 }
 
@@ -84,6 +85,7 @@ function supabaseStore(url, key) {
     for (const [date, d] of Object.entries(db.days)) for (const [id, x] of Object.entries(d)) m.set(`d|${date}|${id}`, JSON.stringify(x));
     m.set('m|schools', JSON.stringify(db.schools));
     m.set('m|ranks', JSON.stringify(db.ranks));
+    m.set('m|config', JSON.stringify(db.config));
     for (const [date, ev] of Object.entries(db.events)) m.set('m|events:' + date, JSON.stringify(ev));
     return m;
   };
@@ -105,12 +107,13 @@ function supabaseStore(url, key) {
         all('build_days', 'date,user_id,data', 'date,user_id'),
         all('build_meta', 'key,value', 'key'),
       ]);
-      const raw = { users: {}, days: {}, events: {}, ranks: {}, schools: undefined };
+      const raw = { users: {}, days: {}, events: {}, ranks: {}, schools: undefined, config: undefined };
       for (const r of users) raw.users[r.id] = r.data;
       for (const r of days) (raw.days[r.date] ||= {})[r.user_id] = r.data;
       for (const r of meta) {
         if (r.key === 'schools') raw.schools = r.value;
         else if (r.key === 'ranks') raw.ranks = r.value || {};
+        else if (r.key === 'config') raw.config = r.value || {};
         else if (r.key.startsWith('events:')) raw.events[r.key.slice(7)] = r.value || [];
       }
       const db = normalize(raw);

@@ -300,3 +300,26 @@ test('FR7: 시간대별 이탈 횟수(dhours)를 저장하고, 합이 하루 이
   d = (await api(srv.url, '/api/me', { userId: u.userId, token: u.token })).json.days[todayKey()];
   assert.deepEqual(d.dhours, dh, '이탈 횟수보다 많은 시간대 기록을 받음');
 });
+
+test('관리자: 비밀번호(기본 1234)가 있어야 하고, 데모 데이터(시드 사용자)를 끄면 대항전에서 빠졌다가 켜면 돌아옴', async () => {
+  const s = await startServer({ env: { SEED_USERS: '40' } });
+  try {
+    assert.equal((await api(s.url, '/api/admin/config', undefined, '')).status, 403, '비밀번호 없이 관리자 API가 열림');
+    assert.equal((await api(s.url, '/api/admin/config', undefined, '0000')).status, 403, '틀린 비밀번호로 열림');
+    assert.equal((await api(s.url, '/api/admin/requests', undefined, '')).status, 403);
+    assert.equal((await fetch(s.url + '/admin')).status, 200, '관리자 페이지(비밀번호 입력 화면)는 열려야 함');
+    const cfg = (await api(s.url, '/api/admin/config')).json;
+    assert.equal(cfg.seeds, true);
+    assert.equal(cfg.seedUsers, 40);
+    //지난 기록으로 확인 (오늘은 시간대에 따라 시드가 아직 공부를 안 했을 수 있음)
+    const y = new Date(Date.now() - 86400000);
+    const date = todayKey(y);
+    const people = async () => (await api(s.url, `/api/league?date=${date}`)).json.schools.reduce((n, x) => n + x.members, 0);
+    const on = await people();
+    assert.ok(on > 0, '시드 사용자가 대항전에 없음');
+    assert.equal((await api(s.url, '/api/admin/config', { seeds: false })).json.seeds, false);
+    assert.equal(await people(), 0, '데모 데이터를 껐는데 대항전에 남아 있음');
+    await api(s.url, '/api/admin/config', { seeds: true });
+    assert.equal(await people(), on, '다시 켰는데 돌아오지 않음');
+  } finally { await s.stop(); }
+});

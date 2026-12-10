@@ -1,8 +1,8 @@
 // 대시보드 화면 (내 기록 · 대항전 · 캠퍼스) — 확장 프로그램과 사이트가 같이 씀
-import { dateKey, addDays, pad, dur, fmtNum, hms, clock, weekdayOf, kstMidnight, ymd, hourOf } from './util.js';
+import { dateKey, addDays, pad, dur, fmtNum, hms, clock, weekdayOf, kstMidnight, ymd, hourOf, weekStart } from './util.js';
 // 날짜는 한국 시간으로 표시 (주·날짜 계산과 같은 기준)
 const md = (t) => { const x = ymd(t); return `${x.m}/${x.d}`; };
-import { weekReport, finalizedWeeks, gpa, semesterWeek, TARGET_HOURS } from './grade.js';
+import { weekReport, finalizedWeeks, gpa, semesterWeek, sumWeek, TARGET_HOURS } from './grade.js';
 import { ranked, userScore } from './sim.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -21,6 +21,7 @@ export function createDash(opts) {
   let LGday = null, LGmonth = null;                                     //하루 리그 · 한 달 리그
   let period = opts.period === 'month' ? 'month' : 'day';               //대항전 화면에서 보는 리그
   let rankBy = 'score';
+  let weekOff = 0;                                                         //내 기록 요일별 그래프: 0 = 이번 주, -1 = 지난주 …
   let prevRival = null;
   let prevMyRank = null;
   let view = 'me';
@@ -42,7 +43,7 @@ export function createDash(opts) {
   function onlineBadge() {
     if (!LG) return '';
     return LG.online
-      ? `<span class="badge"><span class="dot live" style="width:8px;height:8px;background:var(--live);color:var(--live)"></span>서버 연결됨</span>`
+      ? ''                                                                  //연결돼 있으면 따로 표시하지 않음
       : `<span class="badge off">오프라인 리그${LG.demo ? ' · 데모 학교 포함' : ''}</span>`;
   }
 
@@ -88,38 +89,39 @@ export function createDash(opts) {
     const left = goal - today.focusSec;
     const end = addDays(w.start, 6);
     const sw = semesterWeek(ST.settings.semesterStart, now);
-    const todayIdx = (weekdayOf(now) + 6) % 7;
-    const maxH = Math.max(8, ...w.perDay.map((x) => x / 3600), ST.settings.goalMin / 60 + 1);
+    //요일별 그래프는 고른 주로 (지난주들도 볼 수 있음)
+    const firstKey = Object.keys(ST.days).sort()[0];
+    const minOff = firstKey ? -Math.max(0, Math.round((weekStart(now) - weekStart(new Date(firstKey + 'T12:00:00+09:00'))) / (7 * 86400000))) : 0;
+    weekOff = Math.max(minOff, Math.min(0, weekOff));
+    const gStart = addDays(weekStart(now), weekOff * 7);
+    const gEnd = addDays(gStart, 6);
+    const gw = weekOff === 0 ? w : sumWeek(ST.days, gStart);
+    const gHours = (weekOff === 0 ? w.hours : gw.focusSec / 3600);
+    const gDist = weekOff === 0 ? w.distractions : gw.perDayDist.reduce((a, b) => a + b, 0);
+    const gLabel = weekOff === 0 ? '이번 주' : weekOff === -1 ? '지난주' : `${-weekOff}주 전`;
+    const todayIdx = weekOff === 0 ? (weekdayOf(now) + 6) % 7 : 7;            //지난 주는 모든 요일이 지남
+    const maxH = Math.max(8, ...gw.perDay.map((x) => x / 3600), ST.settings.goalMin / 60 + 1);
     const H = 200;
-    const bars = w.perDay.map((sec, i) => {
+    const bars = gw.perDay.map((sec, i) => {
       const h = sec / 3600;
       const fut = i > todayIdx;
       const isT = i === todayIdx;
       return `<div class="c">${fut ? '' : `<span class="v" style="color:${isT ? 'var(--blue)' : ''}">${h.toFixed(1)}</span>`}<div class="bar" style="height:${fut ? 6 : Math.max(2, Math.round((h / maxH) * H))}px;background:${fut ? 'transparent' : isT ? 'var(--blue)' : 'var(--blue-mid)'};${fut ? 'border:1px dashed var(--line2)' : ''}"></div></div>`;
     }).join('');
     const goalY = Math.round(((ST.settings.goalMin / 60) / maxH) * H);
-    const hm = Math.max(...w.heat, 1);
-    const heat = w.heat.map((v, i) => `<i title="${i}시 · ${dur(v)}" style="background:${RAMP[v <= 0 ? 0 : Math.min(4, 1 + Math.floor((v / hm) * 3.99))]}"></i>`).join('');
+    const hm = Math.max(...gw.heat, 1);
+    const heat = gw.heat.map((v, i) => `<i title="${i}시 · ${dur(v)}" style="background:${RAMP[v <= 0 ? 0 : Math.min(4, 1 + Math.floor((v / hm) * 3.99))]}"></i>`).join('');
     //이탈 횟수 그래프 (요일별 · 시간대별)
-    const dMax = Math.max(1, ...w.perDayDist);
-    const distBars = w.perDayDist.map((n, i) => i > todayIdx
+    const dMax = Math.max(1, ...gw.perDayDist);
+    const distBars = gw.perDayDist.map((n, i) => i > todayIdx
       ? '<div class="dc"></div>'
       : `<div class="dc" title="${DOW[i]} · 이탈 ${n}회"><div class="dbar" style="height:${n ? Math.max(3, Math.round((n / dMax) * 30)) : 0}px"></div><span class="dn">${n}</span></div>`).join('');
-    const dhMax = Math.max(1, ...w.dheat);
-    const dheat = w.dheat.map((n, i) => `<i title="${i}시 · 이탈 ${n}회" style="background:${n ? `color-mix(in srgb, var(--orange) ${Math.round(25 + (n / dhMax) * 75)}%, var(--soft))` : 'var(--soft)'}"></i>`).join('');
-    const worstH = w.dheat.some((n) => n > 0) ? w.dheat.indexOf(dhMax) : -1;
-    const rate = today.focusSec > 0 ? today.distractions / (today.focusSec / 3600) : 0;
-    const lg = league(rankBy);
-    const me = lg.find((s) => s.me);
-    const top = lg.slice(0, 5);
-    if (me && me.rank > 5) top.push(me);
-    const depts = (LG?.depts || []).slice(0, 6);
-    const dmax = Math.max(1, ...depts.map((d) => d.avgMin));
-
+    const dhMax = Math.max(1, ...gw.dheat);
+    const dheat = gw.dheat.map((n, i) => `<i title="${i}시 · 이탈 ${n}회" style="background:${n ? `color-mix(in srgb, var(--orange) ${Math.round(25 + (n / dhMax) * 75)}%, var(--soft))` : 'var(--soft)'}"></i>`).join('');
+    const worstH = gw.dheat.some((n) => n > 0) ? gw.dheat.indexOf(dhMax) : -1;
     return `
     <div class="h1row">
       <div><div class="sub">${ymd(w.start).m}월 ${ymd(w.start).d}일 – ${ymd(end).m}월 ${ymd(end).d}일 · ${sw > 0 ? sw + '주차' : '개강 전'}</div><div class="h1">이번 주 공사 현황</div></div>
-      <div class="sub">학점은 월요일 0시에 확정돼요</div>
     </div>
     <div class="grid3">
       <div class="panel dark col">
@@ -138,22 +140,23 @@ export function createDash(opts) {
       <div class="panel col">
         <div class="lbl">오늘 공부 시간</div>
         <div class="kpi" id="todayKpi">${clock(today.focusSec).replace(/^0/, '')}</div>
-        <div style="font-size:15px;color:var(--ink2)">딴짓 이탈 ${today.distractions}회 · 공부 1시간당 ${rate.toFixed(1)}회 · 콤보 ${today.combos}회</div>
+        <div style="font-size:15px;color:var(--ink2)">딴짓 이탈 ${today.distractions}회 · 콤보 ${today.combos}회</div>
         <div style="margin-top:auto;padding-top:16px"><span class="pill">${left > 0 ? `목표 ${dur(goal)}까지 ${dur(left)}` : `목표 ${dur(goal)} 달성`}</span></div>
       </div>
     </div>
     <div class="grid2">
       <div class="panel">
-        <div class="ph"><h2>요일별 공부 시간</h2><span class="sub">이번 주 ${w.hours.toFixed(1)}시간 · ${TARGET_HOURS}시간이면 시간 점수 만점</span></div>
+        <div class="ph"><h2>요일별 공부 시간</h2>
+          <div class="wknav"><button data-wk="-1" aria-label="이전 주" ${weekOff <= minOff ? 'disabled' : ''}>‹</button><span>${gLabel} · ${md(gStart)} – ${md(gEnd)} · ${gHours.toFixed(1)}시간</span><button data-wk="1" aria-label="다음 주" ${weekOff >= 0 ? 'disabled' : ''}>›</button></div></div>
         <div class="bars">${bars}<div class="goal-line" style="bottom:${goalY}px"><span>목표 ${ST.settings.goalMin / 60}h</span></div></div>
         <div class="days">${DOW.map((d, i) => `<span style="font-weight:${i === todayIdx ? 700 : 400}">${d}${i === todayIdx ? ' (오늘)' : ''}</span>`).join('')}</div>
-        <div class="dlabel"><span>요일별 이탈</span><span class="sub">이번 주 ${w.distractions}회</span></div>
+        <div class="dlabel"><span>요일별 이탈</span><span class="sub">${gLabel} ${gDist}회</span></div>
         <div class="dbars">${distBars}</div>
-        <div style="margin-top:28px;font-size:15px;font-weight:700">시간대별 · 이번 주 합계</div>
+        <div style="margin-top:28px;font-size:15px;font-weight:700">시간대별 · ${gLabel} 합계</div>
         <div class="hrow"><span class="hl">공부</span><div class="heat">${heat}</div></div>
         <div class="hrow"><span class="hl">이탈</span><div class="heat dheat">${dheat}</div></div>
         <div class="hrow"><span class="hl"></span><div class="heatx"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div></div>
-        ${worstH >= 0 ? `<div class="dnote">이번 주에는 <b>${worstH}시</b>대에 가장 많이 이탈했어요 (${dhMax}회)</div>` : ''}
+        ${worstH >= 0 ? `<div class="dnote">${gLabel}에는 <b>${worstH}시</b>대에 가장 많이 이탈했어요 (${dhMax}회)</div>` : ''}
       </div>
       <div class="panel">
         <div class="ph"><h2>내 캠퍼스</h2></div>
@@ -161,17 +164,6 @@ export function createDash(opts) {
         
       </div>
     </div>
-    <div class="grid2">
-      <div class="panel">
-        <div class="ph"><h2>오늘 학교 랭킹</h2><div class="seg"><button data-by="score" class="${rankBy === 'score' ? 'on' : ''}">총합</button><button data-by="avg" class="${rankBy === 'avg' ? 'on' : ''}">1인 평균</button></div></div>
-        ${top.map((s) => `<div class="rk ${s.me ? 'me' : ''}"><span class="n">${s.rank}</span><span>${esc(s.name)}</span><span class="p">${fmtNum(s.members)}명</span><span class="v" data-live="${esc(s.name)}" data-by="${rankBy}">${rankBy === 'score' ? fmtNum(s.live) + '점' : fmtNum(s.liveAvg) + '점'}</span></div>`).join('')}
-        <div class="foot">매일 0시에 새로 시작해요. 큰 학교가 유리하지 않도록 1인 평균도 함께 봐요. <a href="#battle">대항전 전체 보기 →</a></div>
-      </div>
-      <div class="panel">
-        <div class="ph"><h2>${ST.profile.guest ? '학과 랭킹' : esc(ST.profile.school) + ' 학과 랭킹'}</h2><span class="sub">1인 평균 공부 시간</span></div>
-        ${ST.profile.guest ? '<div class="empty">가입하고 학교·학과를 고르면 우리 학교 학과끼리 겨뤄요.</div>' : ST.profile.dept ? '' : `<div class="pill" style="margin-bottom:14px">학과를 넣으면 우리 학과도 함께 겨뤄요 · <a href="${opts.settingsHref}" style="margin-left:4px">설정</a></div>`}
-        ${ST.profile.guest ? '' : depts.length ? depts.map((d, i) => `<div class="dept"><div class="t"><span style="font-weight:${d.me ? 700 : 400}">${i + 1}. ${esc(d.name)}</span><b>${d.avgMin < 60 ? Math.round(d.avgMin) + '분' : (d.avgMin / 60).toFixed(1) + 'h'}</b></div><div class="b"><i style="width:${(d.avgMin / dmax) * 100}%;background:${d.me ? 'var(--blue)' : 'var(--blue-mid)'}"></i></div></div>`).join('') : '<div class="empty">아직 오늘 기록이 없어요.</div>'}
-      </div>
     </div>`;
   }
 
@@ -363,13 +355,14 @@ export function createDash(opts) {
     const html = view === 'battle' ? viewBattle() : view === 'campus' ? viewCampus() : viewMe();
     opts.root.innerHTML = html;
     $$('.seg button', opts.root).forEach((b) => (b.onclick = () => { rankBy = b.dataset.by; render(); }));
+    $$('[data-wk]', opts.root).forEach((b) => (b.onclick = () => { weekOff += Number(b.dataset.wk); render(); }));
     $$('.pswitch button', opts.root).forEach((b) => (b.onclick = () => {
       if (b.dataset.period === period) return;
       period = b.dataset.period;
       prevRival = null;
       prevMyRank = null;
-      opts.onPeriod?.(period);                                          //고른 기간 기억
       render();
+      opts.onPeriod?.(period);                                          //고른 기간 기억 (사이트는 여기서 '오늘의 공부'를 다시 그림)
     }));
     const start = $('#startNow', opts.root);
     if (start) start.onclick = () => opts.onStart();

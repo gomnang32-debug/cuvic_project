@@ -121,3 +121,8 @@
 .join .err:empty { display: none; }
 .consent .privacy-link { color: var(--muted); text-decoration: none; }
 .consent .privacy-link:hover { color: var(--ink); }
+
+/*공부하기: 목표 고르기, 0부터 다시*/
+.goal-pick select { margin-left: 6px; height: 30px; border: 1px solid var(--line2); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; padding: 0 6px; cursor: pointer; }
+.go-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.go-row #resetT { height: 60px; padding: 0 22px; border-radius: 12px; font-size: 16px; font-weight: 600; }

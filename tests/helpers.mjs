@@ -61,8 +61,9 @@ export async function startServer({ port, env = {} } = {}) {
   };
 }
 
-export async function api(base, p, body) {
-  const r = await fetch(base + p, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+export async function api(base, p, body, key = p.startsWith('/api/admin') ? '1234' : undefined) {
+  const headers = { 'content-type': 'application/json', ...(key !== undefined ? { 'x-admin-key': key } : {}) };   //관리자 API는 기본 비밀번호로
+  const r = await fetch(base + p, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
   return { status: r.status, json: await r.json().catch(() => ({})) };
 }
 

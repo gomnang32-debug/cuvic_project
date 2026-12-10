@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>학교 등록 요청 · BUILD 대학교</title>
+<title>관리자 페이지 · BUILD 대학교</title>
 <style>
   :root { --bg:#F3F4F6; --fg:#0E1116; --muted:#5B6270; --line:#E3E6EB; --card:#fff; --blue:#1D4ED8; --orange:#C2410C; color-scheme: light; font-family: 'IBM Plex Sans KR','Malgun Gothic',system-ui,sans-serif; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0B0D11; --fg:#E8EAED; --muted:#9AA1AC; --line:#262C35; --card:#14181F; --blue:#6B93FF; --orange:#FB8A4C; color-scheme: dark; } }
@@ -23,27 +23,71 @@
   input { height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: var(--card); color: var(--fg); font: inherit; font-size: 14px; width: 150px; }
   .st { font-size: 13px; padding: 2px 8px; border-radius: 6px; background: var(--line); margin-left: 6px; font-weight: 400; }
   .empty { padding: 24px 0; color: var(--muted); }
+  h2 { font-size: 18px; margin: 28px 0 10px; }
+  .gate { max-width: 360px; margin: 18vh auto 0; display: flex; flex-direction: column; gap: 12px; }
+  .gate input { width: 100%; height: 48px; font-size: 16px; box-sizing: border-box; }
+  .gate button { height: 48px; font-size: 16px; font-weight: 700; background: #FACC15; color: #0E1116; border: 0; }
+  .gate .err { color: var(--orange); font-size: 14px; min-height: 20px; }
+  .sw { position: relative; width: 52px; height: 30px; border-radius: 999px; border: 0; background: var(--line); padding: 0; }
+  .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .sw[aria-checked="true"] { background: #FACC15; }
+  .sw[aria-checked="true"]::after { left: 25px; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>학교 등록 요청</h1>
-  <p>목록에 없는 학교로 가입한 사람들의 요청이에요. 승인 전까지는 공부 기록만 쌓이고 학교 대항전에는 점수가 더해지지 않아요.<br>같은 학교를 3명이 요청하면 자동으로 승인돼요. 오타나 줄임말이면 '합치기'로 기존 학교에 넣어 주세요.</p>
+<form class="gate" id="gate">
+  <h1>관리자 페이지</h1>
+  <input type="password" id="pw" placeholder="비밀번호" autocomplete="current-password" aria-label="관리자 비밀번호" autofocus>
+  <button type="submit">들어가기</button>
+  <div class="err" id="err"></div>
+</form>
+<div class="wrap" id="main" hidden>
+  <h1>관리자 페이지</h1>
+  <h2>데모 데이터</h2>
+  <div class="card"><div class="row"><div><div class="nm">시연용 가짜 사용자</div><div class="meta" id="seedMeta"></div></div><button class="sw" id="seedSw" role="switch" aria-checked="false" aria-label="데모 데이터 켜기"></button></div></div>
+  <h2>학교 등록 요청</h2>
+  <p>목록에 없는 학교로 가입한 사람들의 요청이에요. 같은 학교를 3명이 요청하면 자동으로 승인돼요. 오타나 줄임말이면 '합치기'로 기존 학교에 넣어 주세요.</p>
   <div class="card" id="list"></div>
 </div>
 <script>
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const KEY = new URLSearchParams(location.search).get('key') || '';
-  const H = { 'content-type': 'application/json', 'x-admin-key': KEY };
+  let KEY = sessionStorage.getItem('build-admin') || '';                  //이 탭을 닫으면 다시 물어봄
+  const H = () => ({ 'content-type': 'application/json', 'x-admin-key': KEY });
+  async function enter() {
+    const r = await fetch('/api/admin/config', { headers: H() });
+    if (!r.ok) { sessionStorage.removeItem('build-admin'); return false; }
+    sessionStorage.setItem('build-admin', KEY);
+    document.getElementById('gate').hidden = true;
+    document.getElementById('main').hidden = false;
+    showConfig(await r.json());
+    load();
+    return true;
+  }
+  function showConfig(c) {
+    const sw = document.getElementById('seedSw');
+    sw.setAttribute('aria-checked', String(c.seeds));
+    document.getElementById('seedMeta').textContent = c.seeds ? `켜짐 · ${c.seedUsers}명이 대항전 순위와 소식에 보여요` : `꺼짐 · 대항전에는 진짜 가입한 사람만 보여요 (데이터는 지우지 않아서 다시 켜면 바로 돌아와요)`;
+  }
+  document.getElementById('seedSw').onclick = async (e) => {
+    const on = e.currentTarget.getAttribute('aria-checked') !== 'true';
+    const r = await fetch('/api/admin/config', { method: 'POST', headers: H(), body: JSON.stringify({ seeds: on }) });
+    if (r.ok) showConfig(await r.json());
+  };
+  document.getElementById('gate').onsubmit = async (e) => {
+    e.preventDefault();
+    KEY = document.getElementById('pw').value;
+    if (!(await enter())) document.getElementById('err').textContent = '비밀번호가 맞지 않아요';
+  };
   const ST = { pending: '대기', approved: '승인됨', rejected: '거절됨', merged: '합침' };
   async function post(path, body) {
-    const r = await fetch(path, { method: 'POST', headers: H, body: JSON.stringify(body) });
+    const r = await fetch(path, { method: 'POST', headers: H(), body: JSON.stringify(body) });
     const j = await r.json();
     if (!r.ok) alert(j.error || '실패했어요');
     load();
   }
   async function load() {
-    const { requests } = await (await fetch('/api/admin/requests', { headers: H })).json();
+    const { requests } = await (await fetch('/api/admin/requests', { headers: H() })).json();
     document.getElementById('list').innerHTML = requests.length ? requests.map((r) => `
       <div class="row">
         <div><div class="nm">${esc(r.name)}<span class="st">${ST[r.status] || r.status}${r.into ? ' → ' + esc(r.into) : ''}</span></div>
@@ -62,7 +106,7 @@
       } else post('/api/admin/' + b.dataset.a, { key });
     }));
   }
-  load();
+  if (KEY) enter();
 </script>
 </body>
 </html>
