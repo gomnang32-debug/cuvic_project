@@ -17,8 +17,10 @@ services:
         value: "1"           # Render 프록시 뒤라서 실제 접속 IP는 x-forwarded-for 에 있음 (가입 횟수 제한용)
       - key: MIN_ACCOUNT_AGE_HOURS
         value: "0"           # 대회 시연: 가입 즉시 학교 점수 반영. 실제 운영 때는 24 로
+      - key: SEED_USERS
+        value: "500"         # 시연용 시드 사용자 수 (서버가 계정·지난 4주 기록을 Supabase에 넣고, 오늘 기록은 시간에 맞춰 채움). 0 이면 시드 계정을 전부 지움
       - key: DEMO
-        value: "1"           # 0 으로 바꾸면 데모 학교 없이 실사용자만
+        value: "0"           # 1 이면 데모 학교 시뮬레이션도 함께 (시드 사용자와 겹치므로 0 권장)
       - key: SUPABASE_URL
         value: https://obdlpvmhqpcpsfihregx.supabase.co
       - key: SUPABASE_SECRET_KEY

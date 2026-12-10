@@ -16,6 +16,7 @@ import { buildLeague, ranked, userScore, SCHOOLS, DEPTS } from '../extension/lib
 import { dateKey, kstMidnight } from '../extension/lib/util.js';
 import { resolveSchool, norm } from '../extension/lib/schools.js';
 import { openStore } from './store.js';
+import { seedUsers, seedDay, isSeed } from './seed.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8787);
@@ -35,6 +36,9 @@ const EVENT_DAYS = 7;                                                       //�
 const POLICY_VERSION = '2026-11-21';                                        //개인정보 처리방침 시행일 (바꾸면 privacy.html도 같이)
 const PRIVACY_CONTACT = process.env.PRIVACY_CONTACT || '';                  //처리방침에 적을 문의처 (이메일 등)
 const PRIVACY_OWNER = process.env.PRIVACY_OWNER || 'BUILD 대학교 운영자';    //개인정보 보호책임자 이름
+//시드(가짜) 사용자
+const SEED_USERS = Math.max(0, Math.min(5000, Number(process.env.SEED_USERS || 0))); //이만큼 만들어 랭킹을 채움 (0이면 있던 시드 계정도 지움)
+const SEED_HISTORY_DAYS = 28;                                               //처음 만들 때 채우는 지난 기록 일수
 const ROOT = path.join(DIR, '..');
 const STATIC = [
   // [URL 접두어, 실제 폴더]  — 사이트는 확장 프로그램과 같은 라이브러리·스타일을 그대로 씀
@@ -102,13 +106,13 @@ function approveSchool(k, by) {
 const STUDYING_TTL = 2.5 * 60 * 1000; // 2.5분 동안 소식 없으면 '공부 중'에서 빠짐
 
 function realUsers(date, now) {
-  const day = db.days[date] || {};
+  const day = { ...(db.days[date] || {}), ...(date === dateKey(now) ? seedToday(now) : {}) }; //오늘이면 시드 사용자 기록도 합침
   return Object.entries(day)
     .filter(([id]) => db.users[id] && db.users[id].ranking !== false && schoolStatus(db.users[id].school) === 'ok')
     .map(([id, d]) => {
       const u = db.users[id];
       const counts = now - (u.createdAt || 0) >= MIN_ACCOUNT_AGE; // false면 순위 목록에는 보이지만 학교 총점에는 안 들어감
-      return { id, school: u.school, dept: u.dept, nickname: u.nickname, focusSec: d.focusSec, score: userScore(d.focusSec, d.combos), studying: d.studying && now - d.lastSeen < STUDYING_TTL, counts };
+      return { id, school: u.school, dept: u.dept, nickname: u.nickname, focusSec: d.focusSec, score: userScore(d.focusSec, d.combos), studying: d.studying && now - d.lastSeen < STUDYING_TTL, counts, ...(isSeed(id, u) ? { seed: true } : {}) };
     });
 }
 
@@ -177,12 +181,80 @@ function removeUser(id) {
   for (const rq of Object.values(db.schools.requests)) rq.users = rq.users.filter((x) => x !== id);     //학교 등록 요청자 목록
 }
 
+//시드 사용자 관리
+let seedIds = [];
+let seedCache = { min: -1, data: {} };
+/** 오늘 시드 사용자 기록 (1분 단위로 다시 계산) */
+function seedToday(now = Date.now()) {
+  const min = Math.floor(now / 60000);
+  if (seedCache.min !== min) {
+    const date = dateKey(now), data = {};
+    for (const id of seedIds) {
+      if (db.days[date]?.[id]) continue;                                    //(이미 저장된 게 있으면 그걸 씀)
+      const d = seedDay(id, date, now);
+      if (d) data[id] = d;
+    }
+    seedCache = { min, data };
+  }
+  return seedCache.data;
+}
+/** 시작할 때: SEED_USERS 수에 맞게 계정을 만들거나 지우고, 비어 있는 지난 기록을 채움 */
+function syncSeeds(now = Date.now()) {
+  const want = new Map(SEED_USERS ? seedUsers(SEED_USERS, now).map((x) => [x.id, x.user]) : []);
+  let added = 0, removed = 0, filled = 0;
+  for (const [id, u] of Object.entries(db.users)) if (isSeed(id, u) && !want.has(id)) { removeUser(id); removed++; }
+  for (const [id, u] of want) if (!own(db.users, id)) { db.users[id] = u; added++; }
+  seedIds = [...want.keys()];
+  const today = dateKey(now);
+  for (const id of seedIds) {
+    const from = Math.max(now - SEED_HISTORY_DAYS * 86400000, db.users[id].createdAt);
+    for (let t = from; dateKey(t) < today; t += 86400000) {
+      const date = dateKey(t);
+      if (db.days[date]?.[id]) continue;
+      const d = seedDay(id, date);
+      if (d) { (db.days[date] ||= dict())[id] = { ...d, studying: false }; filled++; }
+    }
+  }
+  if (added || removed || filled) console.log(`  시드 사용자: ${seedIds.length}명 (추가 ${added} · 삭제 ${removed} · 지난 기록 ${filled}개 채움)`);
+  save();
+}
+/** 1분마다: 날짜가 바뀌면 어제 시드 기록을 확정해 저장하고, 가끔 시드 소식을 남김 */
+let seedDate = dateKey();
+let seedPrev = {};
+function seedTick(now = Date.now()) {
+  if (!seedIds.length) return;
+  const today = dateKey(now);
+  if (today !== seedDate) {
+    for (const id of seedIds) {
+      const d = seedDay(id, seedDate);
+      if (d && !db.days[seedDate]?.[id]) (db.days[seedDate] ||= dict())[id] = { ...d, studying: false };
+    }
+    seedDate = today;
+    seedPrev = {};
+    save();
+  }
+  const cur = seedToday(now);
+  const first = !Object.keys(seedPrev).length;
+  for (const [id, d] of Object.entries(cur)) {
+    const p = seedPrev[id];
+    const u = db.users[id];
+    if (!first && u && Math.random() < 0.25) {                              //소식이 시드로 도배되지 않게 일부만
+      if (d.combos > (p?.combos || 0)) pushEvent(today, u.school, `${u.nickname}님이 25분 집중 콤보 달성 · +5점`, id);
+      else if (d.studying && !p?.studying) pushEvent(today, u.school, `${u.nickname}님이 공부 모드를 켰어요`, id);
+    }
+  }
+  seedPrev = cur;
+  checkOvertakes(today);
+  save();
+}
+
 //보관 기간이 지난 것 정리: 마지막 이용 후 RETENTION_DAYS 지난 계정, EVENT_DAYS 지난 소식
 function sweep(now = Date.now()) {
   const cutoff = dateKey(now - RETENTION_DAYS * 86400000);
   let n = 0;
   for (const [id, u] of Object.entries(db.users)) {
     const last = u.lastDay || dateKey(u.createdAt || 0);
+    if (isSeed(id, u)) continue;                                            //시드 계정은 SEED_USERS로만 관리
     if (last < cutoff) { removeUser(id); n++; }
   }
   const evCut = dateKey(now - EVENT_DAYS * 86400000);
@@ -415,13 +487,16 @@ const server = http.createServer(async (req, res) => {
   sendJSON(res, 404, { error: 'not found' });
 });
 
+syncSeeds();
 sweep();
-setInterval(sweep, 6 * 3600 * 1000).unref();                                //6시간마다 보관 기간 정리
+setInterval(sweep, 6 * 3600 * 1000).unref();
+setInterval(seedTick, 60 * 1000).unref();                                //6시간마다 보관 기간 정리
 
 server.listen(PORT, HOST, () => {
   console.log(`\n  BUILD 대학교 사이트       http://localhost:${PORT}`);
   console.log(`  실시간 전광판           http://localhost:${PORT}/board`);
   console.log(`  학교 등록 요청 관리      http://localhost:${PORT}/admin`);
   console.log(`  데모 학교 시뮬레이션     ${DEMO ? '켜짐 (끄려면 DEMO=0)' : '꺼짐'}`);
-  console.log(`  기록 저장소             ${store.name}\n`);
+  console.log(`  기록 저장소             ${store.name}`);
+  console.log(`  시드 사용자             ${SEED_USERS ? SEED_USERS + '명' : '없음 (SEED_USERS)'}\n`);
 });

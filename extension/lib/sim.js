@@ -110,7 +110,8 @@ export function buildLeague({ date, now, demo = true, real = [], school, dept, u
   for (const u of real) {
     if (u.counts === false) continue; // 학교 총점에 아직 반영하지 않는 계정 (서버 MIN_ACCOUNT_AGE_HOURS)
     let s = map.get(u.school);
-    if (!s) map.set(u.school, (s = { name: u.school, members: 0, score: 0, studying: 0, demo: false }));
+    if (!s) map.set(u.school, (s = { name: u.school, members: 0, score: 0, studying: 0, demo: true }));
+    if (!u.seed) s.demo = false;                                     //시연용 시드 사용자만 있는 학교는 '실사용자'로 표시하지 않음
     s.members += 1;
     s.score += u.score;
     if (u.studying) s.studying += 1;

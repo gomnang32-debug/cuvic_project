@@ -97,3 +97,41 @@ test('개인정보: 마지막 이용 후 보관 기간이 지난 계정은 서�
     await s.stop();
   }
 });
+
+test('시드 사용자: SEED_USERS만큼 계정·지난 기록을 Supabase에 넣고, 0으로 바꾸면 시드만 지움', async () => {
+  const s1 = await startServer({ env: { ...env(), SEED_USERS: '40' } });
+  let real;
+  try {
+    real = (await api(s1.url, '/api/register', { agree: true, age14: true, school: '충북대', nickname: '진짜사람' })).json;
+    await api(s1.url, '/api/heartbeat', { userId: real.userId, token: real.token, date: todayKey(), focusSec: 30 });
+    await new Promise((r) => setTimeout(r, 1600));
+    const seeds = [...sb.tables.build_users.values()].filter((r) => r.id.startsWith('seed-'));
+    assert.equal(seeds.length, 40);
+    assert.ok(seeds.every((r) => r.data.seed === true && r.data.tokenHash === 'seed-no-login'));
+    assert.ok([...sb.tables.build_days.values()].filter((d) => d.user_id.startsWith('seed-')).length > 40 * 10, '지난 기록이 충분히 안 들어감');
+    const lg = (await api(s1.url, '/api/league?school=' + encodeURIComponent('충북대학교'))).json;
+    assert.ok(lg.schools.some((s) => s.members > 1), '오늘 랭킹에 시드 사용자가 안 보임');
+    assert.ok(lg.schools.filter((s) => s.name !== '충북대학교' && s.members > 0).every((s) => s.demo), '시드만 있는 학교가 실사용자로 표시됨');
+    assert.equal(lg.schools.find((s) => s.name === '충북대학교').demo, false, '진짜 가입자가 있는 학교는 실사용자');
+  } finally {
+    await s1.stop();
+  }
+  const s2 = await startServer({ env: { ...env(), SEED_USERS: '0' } });
+  try {
+    await new Promise((r) => setTimeout(r, 1600));
+    assert.equal([...sb.tables.build_users.keys()].filter((id) => id.startsWith('seed-')).length, 0, '시드 계정이 남음');
+    assert.equal([...sb.tables.build_days.values()].filter((d) => d.user_id.startsWith('seed-')).length, 0, '시드 기록이 남음');
+    assert.equal((await me(s2, real)).status, 200, '진짜 사용자까지 지워짐');
+  } finally {
+    await s2.stop();
+  }
+});
+
+test('시드 사용자: 시드 계정으로는 로그인할 수 없음', async () => {
+  const s = await startServer({ env: { ...env(), SEED_USERS: '3' } });
+  try {
+    for (const token of ['seed-no-login', '', 'x']) assert.equal((await api(s.url, '/api/me', { userId: 'seed-0001', token })).status, 401);
+  } finally {
+    await s.stop();
+  }
+});

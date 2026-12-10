@@ -88,7 +88,7 @@
     const max = Math.max(1, ...arr.map(val));
     document.getElementById('list').innerHTML = arr.map((s, i) => `<div class="row ${s.demo ? '' : 'real'}"><div class="bg" style="width:${val(s) / max * 100}%"></div><span class="rk">${i + 1}</span><span class="nm">${esc(s.name)}</span><span class="st">● ${fmt(s.studying)}명 공부 중</span><span class="sc" data-n="${esc(s.name)}">${fmt(val(s))}</span></div>`).join('');
     document.getElementById('feed').innerHTML = LG.events.slice(0, 12).map((e) => { const d = new Date(e.t); return `<div class="ev"><span class="t">${pad(d.getHours())}:${pad(d.getMinutes())}</span><b>${esc(e.school)}</b> ${esc(e.text)}</div>`; }).join('') || '<div class="ev">아직 소식이 없어요</div>';
-    document.getElementById('demo').textContent = LG.demo ? '노란 표시가 없는 학교는 데모 시뮬레이션이에요. (서버를 DEMO=0 으로 켜면 실사용자만 표시)' : '';
+    document.getElementById('demo').textContent = LG.demo || LG.schools.some((s) => s.demo) ? '노란 "실사용자" 표시가 없는 학교는 시연용 데이터예요.' : '';
   }
   function tick() {
     if (LG) document.querySelectorAll('[data-n]').forEach((el) => { const s = LG.schools.find((x) => x.name === el.dataset.n); if (s) el.textContent = fmt(val(s)); });

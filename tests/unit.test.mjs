@@ -143,3 +143,29 @@ test('KST 표시: 화면에 보여 주는 날짜도 한국 날짜', async () => 
   const { ymd } = await import('../extension/lib/util.js');
   assert.deepEqual(ymd(Date.UTC(2026, 10, 6, 15, 30)), { y: 2026, m: 11, d: 7 });
 });
+
+test('시드 사용자: 같은 ID·날짜면 항상 같은 기록, 하루가 지나며 늘기만 함, 닉네임 중복 없음', async () => {
+  const { seedUsers, seedDay } = await import('../server/seed.js');
+  const { parseKey } = await import('../extension/lib/util.js');
+  const us = seedUsers(500, Date.UTC(2026, 11, 10));
+  assert.equal(new Set(us.map((u) => u.user.nickname)).size, 500);
+  assert.ok(us.every((u) => u.user.nickname.length <= 12 && u.user.school.endsWith('학교') || ['KAIST', '울산과학기술원'].includes(u.user.school)));
+  const date = '2026-12-09', start = parseKey(date).getTime();
+  let found = 0;
+  for (const { id } of us.slice(0, 50)) {
+    const full = seedDay(id, date);
+    assert.deepEqual(full, seedDay(id, date), '같은 입력인데 값이 다름');
+    if (!full) continue;
+    found++;
+    let prev = 0;
+    for (let h = 1; h <= 24; h++) {
+      const d = seedDay(id, date, start + h * 3600000);
+      const f = d ? d.focusSec : 0;
+      assert.ok(f >= prev, '시간이 지났는데 순공이 줄어듦');
+      prev = f;
+    }
+    assert.equal(prev, full.focusSec);
+    assert.ok(full.focusSec <= 12 * 3600);
+  }
+  assert.ok(found > 20, '공부한 날이 너무 적음');
+});
