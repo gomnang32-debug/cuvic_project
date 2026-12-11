@@ -111,7 +111,7 @@ const STUDYING_TTL = 2.5 * 60 * 1000; // 2.5분 동안 소식 없으면 '공부 
 function realUsers(date, now) {
   const day = { ...(db.days[date] || {}), ...(date === dateKey(now) ? seedToday(now) : seedPast(date)) }; //시드 기록은 저장하지 않고 계산해서 합침
   return Object.entries(day)
-    .filter(([id]) => db.users[id] && schoolStatus(db.users[id].school) === 'ok' && (db.config.seeds || !isSeed(id, db.users[id])))
+    .filter(([id, d]) => !d.sample && db.users[id] && schoolStatus(db.users[id].school) === 'ok' && (db.config.seeds || !isSeed(id, db.users[id]))) //예시 기록은 대항전 점수에 넣지 않음 (자동 측정 시간만)
     .map(([id, d]) => {
       const u = db.users[id];
       const counts = now - (u.createdAt || 0) >= MIN_ACCOUNT_AGE; // false면 순위 목록에는 보이지만 학교 총점에는 안 들어감
@@ -806,6 +806,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
     return res.end(fs.readFileSync(path.join(DIR, 'public', 'index.html')));
   }
+  if (req.method === 'GET' && url.pathname === '/favicon.ico') { res.setHeader('content-type', 'image/png'); return fs.readFile(path.join(ROOT, 'extension', 'icons', 'icon32.png'), (e, buf) => (e ? sendJSON(res, 404, { error: 'not found' }) : res.end(buf))); } //브라우저가 저절로 찾는 아이콘
   if (req.method === 'GET' && url.pathname === '/og.png') return serveFile(res, path.join(DIR, 'public', 'og.png')); //링크 공유 미리보기 그림
   if (req.method === 'GET' && url.pathname === '/theme.js') return serveFile(res, path.join(ROOT, 'extension', 'theme.js'));
   if (req.method === 'GET') {

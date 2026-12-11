@@ -380,6 +380,10 @@ test('관리자 예시 기록: 지난 주들을 채우고(오늘은 그대로), 
   const { finalizedWeeks } = await import('../extension/lib/grade.js');
   assert.ok(finalizedWeeks(me.days).length >= 10, '캠퍼스 건물(확정된 주)이 10개가 안 됨');
   assert.ok(me.days[todayKey()], '오늘 기록이 사라짐');
+  const past = Object.keys(me.days).filter((k) => k < todayKey()).sort().at(-1);
+  const lg = (await api(srv.url, `/api/league?date=${past}&userId=${u.userId}`)).json;
+  assert.ok(!lg.users?.some((x) => x.nickname === '예시계정'), '예시 기록이 대항전 점수에 들어감');
+  assert.equal(lg.schools.find((x) => x.name === '충북대학교')?.score || 0, 0, '예시 기록이 학교 점수에 더해짐');
   const c = (await api(srv.url, '/api/admin/sample-clear', { nickname: '예시계정' })).json;
   assert.equal(c.days, f.days);
   const me2 = (await api(srv.url, '/api/me', { userId: u.userId, token: u.token })).json;
