@@ -413,21 +413,17 @@ function seedTick(now = Date.now()) {
   save();
 }
 
-//시연용 예시 기록: 주마다 목표 시간을 달리해서 학점·달력 색·요일별 막대가 골고루 나오게
-const SAMPLE_WEEK_H = [31, 24, 27, 19, 34, 22, 37, 26, 16, 29, 33, 21, 28, 30];  //주 공부 시간 (25시간이 시간 점수 만점)
-const SAMPLE_RATE = [0.6, 1.4, 0.9, 2.2, 0.5, 1.8, 0.4, 1.1, 2.8, 1.0, 0.7, 1.6, 1.2, 0.8]; //공부 1시간당 이탈 횟수 (집중도 점수)
+//시연용 예시 기록: 전부 난수 (채울 때마다 다르게 나옴). 주 공부 시간·집중도·하루 배분·시간대·과목 모두 무작위
 const SAMPLE_SUBJ = ['알고리즘', '자료구조', '컴퓨터구조', '확률과통계', '영어'];
 function fillSample(id, weeks, now = Date.now()) {
-  let seedN = 0;
-  for (const c of id) seedN = (seedN * 31 + c.charCodeAt(0)) >>> 0;
-  const r = () => ((seedN = (seedN * 1664525 + 1013904223) >>> 0) / 4294967296);  //계정마다 같은 결과
+  const r = Math.random;
   const today = dateKey(now);
   const start = addDays(weekStart(new Date(now)), -weeks * 7);
   let n = 0;
   for (let w = 0; w <= weeks; w++) {
     const wk = addDays(start, w * 7);
-    const target = SAMPLE_WEEK_H[w % SAMPLE_WEEK_H.length] * 3600;
-    const rate = SAMPLE_RATE[w % SAMPLE_RATE.length];
+    const target = (18 + r() * 20) * 3600;                                   //주 18~38시간 (25시간이 만점, 이보다 적으면 F가 나와 건물이 안 지어짐)
+    const rate = 0.3 + r() * 2.4;                                             //공부 1시간당 이탈 0.3~2.7회 (집중도 점수)
     const wt = Array.from({ length: 7 }, (_, i) => (r() < 0.14 ? 0 : (i >= 5 ? 0.6 : 1) * (0.08 + r() ** 2.2 * 2.4)));  //가끔 쉬는 날, 몰아서 하는 날·조금 하는 날이 섞이게
     const sum = wt.reduce((a, x) => a + x, 0) || 1;
     for (let i = 0; i < 7; i++) {
