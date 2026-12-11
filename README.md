@@ -46,6 +46,15 @@ node server/server.js
 4. 끌 때는 `Ctrl+C` — 남은 기록을 Supabase에 저장하고 꺼져요.
 - Supabase 무료 프로젝트는 일주일 넘게 안 쓰면 일시 정지돼요. 시연 전날 한 번 켜 보고, 서버가 "기록 저장소를 열지 못해서…"라며 안 뜨면 Supabase 대시보드에서 **Resume**을 눌러요.
 
+## 3. 배포 (Render 무료)
+- 주소: **https://build-university.onrender.com** (관리자: `/admin`)
+- Render › Web Service, Region Singapore, Free. Build `npm install --omit=dev`, Start `node server/server.js`
+- 환경변수: `HOST=0.0.0.0`, `TRUST_PROXY=1`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SEED_USERS=500`(비우면 시드 계정을 지움), `ADMIN_PASSWORD`
+- `main`에 push하면 자동으로 다시 배포돼요.
+- 노트북 서버와 배포 서버는 같은 Supabase를 써요. **둘을 동시에 켜면 서로 기록을 덮어쓰니 하나만 켜요.**
+- 무료 서버는 15분 동안 접속이 없으면 잠들고, 다음 접속 때 깨어나는 데 1분쯤 걸려요. 시연 직전에 한 번 열어 두세요.
+- 확장 프로그램의 기본 서버 주소는 배포 주소예요. 노트북으로 시연할 때는 확장 프로그램 설정 › 서버 주소를 `http://localhost:8787`로 바꿔요.
+
 ### 기록 저장 (Supabase)
 가입 정보와 공부 기록, 시드 사용자는 모두 Supabase(Postgres)에 저장해요.
 1. Supabase 프로젝트의 SQL Editor에서 `supabase/schema.sql`을 실행해 표 3개를 만들어요. (이미 `cuvic_project`에 만들어 둠)

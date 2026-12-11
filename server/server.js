@@ -673,8 +673,9 @@ setInterval(sweep, 6 * 3600 * 1000).unref();                               //6�
 setInterval(seedTick, 60 * 1000).unref();                                   //1분마다 시드 기록·소식
 
 server.listen(PORT, HOST, () => {
-  console.log(`\n  BUILD 대학교 사이트       http://localhost:${PORT}`);
-  console.log(`  관리자 페이지           http://localhost:${PORT}/admin`);
+  const url = process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`; //Render에서는 배포 주소를 보여 줌
+  console.log(`\n  BUILD 대학교 사이트       ${url}`);
+  console.log(`  관리자 페이지           ${url}/admin`);
   console.log(`  기록 저장소             ${store.name}`);
   console.log('');
 });

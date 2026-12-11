@@ -28,11 +28,14 @@ before(async () => {
     const title = u.searchParams.get('title') || TITLES[u.hostname] || u.hostname;
     route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><title>${title}</title><p>${title}</p>` });
   });
+  await ctx.route(/^https:\/\/build-university\.onrender\.com\//, (route) => route.abort()); //테스트는 배포 서버에 닿지 않게
   sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'));
   const id = new URL(sw.url()).host;
   // 확장 프로그램에 메시지를 보낼 창구로 설정 페이지를 열어 둠
   ctl = await ctx.newPage();
   await ctl.goto(`chrome-extension://${id}/options.html`);
+  const st = await ctl.evaluate(() => chrome.runtime.sendMessage({ type: 'state' }));
+  await ctl.evaluate((s) => chrome.runtime.sendMessage({ type: 'set', data: { settings: { ...s, serverUrl: 'http://localhost:8787' } } }), st.settings);
 });
 after(async () => {
   await ctx?.close();

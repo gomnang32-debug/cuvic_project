@@ -85,7 +85,7 @@ box.addEventListener('blur', () => {
   if (hit) { box.value = hit; setHint(); preview(); }
 });
 if (st.profile && !resolveSchool(st.profile.school)) requested = st.profile.school;
-$('#privacyLink').href = (st.settings.serverUrl || 'http://localhost:8787').replace(/\/$/, '') + '/privacy';
+$('#privacyLink').href = (st.settings.serverUrl || 'https://build-university.onrender.com').replace(/\/$/, '') + '/privacy';
 setHint();
 preview();
 

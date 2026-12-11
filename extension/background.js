@@ -16,6 +16,7 @@ const ALERT_COOLDOWN = 10 * 60 * 1000;
 const MAX_GAP = 75; // 이보다 긴 공백(절전 등)은 인정하지 않음
 const AI_CACHE_DAYS = 30; // AI 판별 결과(도메인|제목)는 30일 뒤 지움
 const SITE_PORT_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1):8787$/; // manifest의 기본 사이트 주소
+const DEPLOYED_ORIGIN = 'https://build-university.onrender.com'; //배포한 사이트 (manifest에 연결 스크립트가 이미 있음)
 
 let ST = null;
 let queue = Promise.resolve();
@@ -289,7 +290,7 @@ async function registerBridge() {
     const old = await chrome.scripting.getRegisteredContentScripts({ ids: ['site-bridge'] });
     if (old.length) await chrome.scripting.unregisterContentScripts({ ids: ['site-bridge'] });
     const o = originOf(ST.settings.serverUrl);
-    if (!o || isLocal(o)) return;
+    if (!o || isLocal(o) || o === DEPLOYED_ORIGIN) return;
     if (!(await chrome.permissions.contains({ origins: [o + '/*'] }))) return;
     await chrome.scripting.registerContentScripts([{ id: 'site-bridge', matches: [o + '/*'], js: ['site-bridge.js'], runAt: 'document_start' }]);
   } catch (e) {
@@ -333,9 +334,9 @@ function adopt(account, origin) {
   if (origin) ST.settings.serverUrl = origin;
   pullToday(); // 사이트에서 재던 오늘 기록부터 이어서
 }
-/** 연결 스크립트가 도는 사이트 중 믿을 수 있는 곳: 설정된 서버 주소, 또는 기본 로컬 주소(8787) */
+/** 연결 스크립트가 도는 사이트 중 믿을 수 있는 곳: 설정된 서버 주소, 배포한 사이트, 또는 기본 로컬 주소(8787) */
 // 기본 로컬 주소(8787)는 서버 주소를 로컬로 쓰고 있을 때만 믿음. 배포 주소로 바꾼 뒤에는 같은 포트에 띄운 다른 과제 서버를 믿지 않음
-const trustedSite = (o) => !!o && (o === originOf(ST.settings.serverUrl) || (SITE_PORT_ORIGIN.test(o) && isLocal(originOf(ST.settings.serverUrl))));
+const trustedSite = (o) => !!o && (o === originOf(ST.settings.serverUrl) || o === DEPLOYED_ORIGIN || (SITE_PORT_ORIGIN.test(o) && isLocal(originOf(ST.settings.serverUrl))));
 /** 사이트에 넘기는 상태: 토큰·API 키 같은 설정은 빼고 화면에 필요한 것만 */
 function pageSnapshot() {
   const s = snapshot();
