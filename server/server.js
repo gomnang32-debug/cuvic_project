@@ -108,7 +108,7 @@ const STUDYING_TTL = 2.5 * 60 * 1000; // 2.5분 동안 소식 없으면 '공부 
 function realUsers(date, now) {
   const day = { ...(db.days[date] || {}), ...(date === dateKey(now) ? seedToday(now) : {}) }; //오늘이면 시드 사용자 기록도 합침
   return Object.entries(day)
-    .filter(([id]) => db.users[id] && db.users[id].ranking !== false && schoolStatus(db.users[id].school) === 'ok' && (db.config.seeds || !isSeed(id, db.users[id])))
+    .filter(([id]) => db.users[id] && schoolStatus(db.users[id].school) === 'ok' && (db.config.seeds || !isSeed(id, db.users[id])))
     .map(([id, d]) => {
       const u = db.users[id];
       const counts = now - (u.createdAt || 0) >= MIN_ACCOUNT_AGE; // false면 순위 목록에는 보이지만 학교 총점에는 안 들어감
@@ -286,7 +286,10 @@ function syncSeeds(now = Date.now()) {
   const want = new Map(SEED_USERS ? seedUsers(SEED_USERS, now).map((x) => [x.id, x.user]) : []);
   let added = 0, removed = 0, filled = 0;
   for (const [id, u] of Object.entries(db.users)) if (isSeed(id, u) && !want.has(id)) { removeUser(id); removed++; }
-  for (const [id, u] of want) if (!own(db.users, id)) { db.users[id] = u; added++; }
+  for (const [id, u] of want) {
+    if (!own(db.users, id)) { db.users[id] = u; added++; }
+    else if (db.users[id].school !== u.school || db.users[id].dept !== u.dept) { db.users[id].school = u.school; db.users[id].dept = u.dept; }  //학교 분포를 바꾸면 이미 있는 시드 계정도 따라감
+  }
   seedIds = [...want.keys()];
   const today = dateKey(now);
   for (const id of seedIds) {
@@ -450,7 +453,6 @@ const routes = {
     requestSchool(u.school, b.userId);
     if ('dept' in b) u.dept = clean(b.dept);
     u.nickname = clean(b.nickname, 12) || u.nickname;
-    if ('ranking' in b) u.ranking = !!b.ranking;
     save();
     return { ok: true, school: u.school, schoolStatus: schoolStatus(u.school) };
   },
@@ -529,6 +531,19 @@ const routes = {
   },
 
   // ----- 내 계정 (사이트 '내 기록'용) -----
+  //오늘 할 일 체크리스트 저장 (30개·글자 60자까지)
+  'POST /api/todos': (b) => {
+    const u = auth(b);
+    if (!u) return [401, { error: 'auth' }];
+    if (!Array.isArray(b.todos)) return [400, { error: 'bad' }];
+    u.todos = b.todos.slice(0, 30).map((t) => ({
+      id: clean(t?.id, 24), text: clean(t?.text, 60), done: !!t?.done,
+      ...(t?.done && /^\d{4}-\d{2}-\d{2}$/.test(t?.doneDate) ? { doneDate: t.doneDate } : {}),
+    })).filter((t) => t.id && t.text);
+    u.todosAt = Math.min(Date.now(), Number(b.at) || Date.now());
+    save();
+    return { ok: true };
+  },
   //과목별 공부 시간 저장 (사이트에서 고른 과목). 그날 기록이 있어야 하고, 합이 그날 공부 시간을 넘으면 그 안으로 줄임
   'POST /api/subjects': (b) => {
     const u = auth(b);
@@ -552,7 +567,7 @@ const routes = {
       const x = d[b.userId];
       if (x) days[date] = { focusSec: x.focusSec, awaySec: x.awaySec || 0, distractions: x.distractions || 0, combos: x.combos || 0, hours: x.hours || new Array(24).fill(0), dhours: x.dhours, subj: x.subj, via: x.via };
     }
-    return { profile: { userId: b.userId, school: u.school, dept: u.dept, nickname: u.nickname, ranking: u.ranking !== false, schoolStatus: schoolStatus(u.school), hasPassword: !!u.pw }, days };
+    return { profile: { userId: b.userId, school: u.school, dept: u.dept, nickname: u.nickname, ranking: u.ranking !== false, schoolStatus: schoolStatus(u.school), hasPassword: !!u.pw }, days, todos: u.todos || [], todosAt: u.todosAt || 0 };
   },
 
   // ----- 학교 등록 요청 관리 (이 PC에서만) -----

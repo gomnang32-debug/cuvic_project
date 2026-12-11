@@ -33,9 +33,10 @@ function pickWeighted(r, pairs) {
   return pairs[pairs.length - 1][0];
 }
 
-//학교 분포 (충북대 비중 높게, 나머지는 지역·규모 섞어서)
+//학교 분포: 서울대가 가장 많고(대항전 1위), 충북대가 그다음(2위), 나머지는 지역·규모 섞어서
+//  사람 수를 비율대로 정확히 나눠 주므로(무작위가 아님) 순위가 날마다 뒤집히지 않는다
 const SCHOOL_WEIGHTS = [
-  ['충북대학교', 90], ['서울대학교', 28], ['연세대학교', 24], ['고려대학교', 24], ['한양대학교', 20],
+  ['서울대학교', 120], ['충북대학교', 75], ['연세대학교', 24], ['고려대학교', 24], ['한양대학교', 20],
   ['성균관대학교', 20], ['KAIST', 16], ['충남대학교', 18], ['부산대학교', 18], ['경북대학교', 18],
   ['전남대학교', 12], ['전북대학교', 12], ['한밭대학교', 10], ['청주대학교', 12], ['한국교통대학교', 10],
   ['중앙대학교', 14], ['경희대학교', 14], ['건국대학교', 12], ['동국대학교', 10], ['인하대학교', 12],
@@ -61,11 +62,27 @@ const CHRONO = {
   night:   [1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 1, 2, 3, 3, 3, 3, 3, 5, 6, 6, 5, 3],
 };
 
+//n명을 학교 비율대로 나눈 뒤, 번호 순서를 섞어 학교가 고르게 섞이게 함
+let plan = { n: 0, list: [] };
+function schoolPlan(i) { return plan.list[(i - 1) % plan.list.length]; }
+function makePlan(n) {
+  if (plan.n === n) return;
+  const ws = SCHOOL_WEIGHTS.filter(([name]) => resolveSchool(name) === name);
+  const total = ws.reduce((a, [, w]) => a + w, 0);
+  const counts = ws.map(([name, w]) => [name, Math.floor((w / total) * n), (w / total) * n % 1]);
+  let left = n - counts.reduce((a, [, c]) => a + c, 0);
+  for (const x of [...counts].sort((a, b) => b[2] - a[2])) { if (left-- <= 0) break; x[1]++; }
+  const list = counts.flatMap(([name, c]) => Array(c).fill(name));
+  const r = rng('plan', n);
+  for (let k = list.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [list[k], list[j]] = [list[j], list[k]]; }
+  plan = { n, list };
+}
+
 /** 시드 사용자 n번째 계정 (ID만 정하면 학교·닉네임·성향이 항상 같게 나옴) */
 export function seedUser(i, now = Date.now()) {
   const id = `${SEED_PREFIX}${String(i).padStart(4, '0')}`;
   const r = rng('user', id);
-  const school = pickWeighted(r, SCHOOL_WEIGHTS.filter(([n]) => resolveSchool(n) === n));
+  const school = schoolPlan(i);
   const dept = r() < 0.1 ? '' : pick(r, DEPTS);
   let nickname = pick(r, NICK_A) + pick(r, NICK_B);
   if (r() < 0.35) nickname += Math.floor(r() * 99) + 1;
@@ -76,6 +93,7 @@ export function seedUser(i, now = Date.now()) {
 
 /** 시드 사용자 1~n번 (닉네임이 겹치면 뒤에 숫자를 붙여 모두 다르게) */
 export function seedUsers(n, now = Date.now()) {
+  makePlan(n);
   const used = new Set();
   const out = [];
   for (let i = 1; i <= n; i++) {

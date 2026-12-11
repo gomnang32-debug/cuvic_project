@@ -253,7 +253,7 @@ function updateBadge() {
 async function sync() {
   if (!ST.profile) return;
   const studying = stateNow() === 'study';
-  if (ST.settings.ranking) await api.heartbeat(ST, studying);
+  await api.heartbeat(ST, studying);
   const lg = await api.getLeague(ST, studying);
   const prev = ST.league;
   ST.league = lg;
@@ -341,7 +341,6 @@ function pruneAiCache(now = Date.now()) {
 function adopt(account, origin) {
   ST.profile = { school: account.school, dept: account.dept || '', nickname: account.nickname, userId: account.userId, token: account.token, schoolStatus: account.schoolStatus, online: true };
   if (origin) ST.settings.serverUrl = origin;
-  if (account.ranking === false) ST.settings.ranking = false;
   pullToday(); // 사이트에서 재던 오늘 기록부터 이어서
 }
 /** 연결 스크립트가 도는 사이트 중 믿을 수 있는 곳: 설정된 서버 주소, 또는 기본 로컬 주소(8787) */

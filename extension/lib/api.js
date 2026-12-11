@@ -106,7 +106,7 @@ export async function getLeague(st, studying = false) {
   } catch {
     const d = st.days[date] || { focusSec: 0, combos: 0 };
     const status = p.school ? localStatus(p) : null;
-    const me = p.school && st.settings.ranking && status === 'ok'
+    const me = p.school && status === 'ok'
       ? [{ id: p.userId, school: p.school, dept: p.dept, nickname: p.nickname, score: userScore(d.focusSec, d.combos), focusSec: d.focusSec, studying }]
       : [];
     const lg = buildLeague({ date, now: Date.now(), demo: st.settings.demoLeague, real: me, school: status === 'ok' ? p.school : undefined, dept: p.dept, userId: p.userId });

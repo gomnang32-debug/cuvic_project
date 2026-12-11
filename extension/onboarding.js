@@ -14,8 +14,6 @@ if (st.profile) {
   $('#dept').value = st.profile.dept;
   $('#nick').value = st.profile.nickname;
 }
-$('#rank').setAttribute('aria-checked', String(st.settings.ranking));
-$('#rank').onclick = () => $('#rank').setAttribute('aria-checked', String($('#rank').getAttribute('aria-checked') !== 'true'));
 
 // 학교를 고르면 오늘 바로 위 학교를 미리 보여줌
 function preview() {
@@ -105,8 +103,7 @@ $('#form').onsubmit = async (e) => {
   if (!$('#age14').checked) return ($('#err').textContent = '만 14세 미만은 쓸 수 없어요.');
   $('#submit').disabled = true;
   $('#submit').textContent = '등록 중…';
-  const ranking = $('#rank').getAttribute('aria-checked') === 'true';
-  const settings = { ...st.settings, ranking, studyMode: true };
+  const settings = { ...st.settings, ranking: true, studyMode: true };
   let profile;
   try {
     profile = await register({ ...st, settings }, { school, dept, nickname, password, agree: true, age14: true });

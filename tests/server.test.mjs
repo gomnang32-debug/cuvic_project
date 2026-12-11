@@ -343,3 +343,15 @@ test('과목별 기록: 본인만 저장, 그날 공부 시간보다 많으면 �
   assert.equal((await api(srv.url, '/api/subjects', { userId: u.userId, token: u.token, date, subj: { '<b>확통</b>': Math.min(sec, 60) } })).status, 200);
   assert.deepEqual(Object.keys((await meDay()).subj), ['b확통/b']);
 });
+
+test('시드 데이터: 서울대가 1위, 충북대가 2위 (하루·한 달 모두, 가입자 한 명이 더해져도 뒤집히지 않을 만큼 차이)', async () => {
+  const s = await startServer({ env: { SEED_USERS: '500' } });
+  try {
+    const y = todayKey(new Date(Date.now() - 86400000));
+    for (const q of [`date=${y}`, 'period=month']) {
+      const top = (await api(s.url, `/api/league?${q}`)).json.schools.sort((a, b) => b.score - a.score);
+      assert.deepEqual(top.slice(0, 2).map((x) => x.name), ['서울대학교', '충북대학교'], q);
+      assert.ok(top[0].score - top[1].score > 2000, `${q} 1·2위 차이 ${top[0].score - top[1].score}`);
+    }
+  } finally { await s.stop(); }
+});

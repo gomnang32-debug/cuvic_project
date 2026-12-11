@@ -287,6 +287,11 @@ async function loadMe() {
   try {
     const r = await api('/api/me', { userId: account.userId, token: account.token });
     serverDays = r.days || {};
+    //할 일: 서버 쪽이 더 최근에 바뀌었으면 받아옴, 이 브라우저가 더 최근이면 올림
+    if (Array.isArray(r.todos) && (r.todosAt || 0) > todosAt) {
+      todos = r.todos; todosAt = r.todosAt; LS.set(K.todos, todos); LS.set(K.todos + '-at', todosAt);
+      if (view === 'study') renderTodos();
+    } else if (todosAt > (r.todosAt || 0)) sendTodos();
     //다른 컴퓨터에서 쌓은 과목 기록 받아오기 (이 브라우저 기록이 더 적은 날만)
     const sum = (o) => Object.values(o || {}).reduce((a, v) => a + v, 0);
     for (const [date, d] of Object.entries(serverDays)) if (d.subj && sum(d.subj) > sum(subj.log[date])) subj.log[date] = { ...d.subj };
@@ -345,7 +350,7 @@ function withSubj(days) {
 }
 function dashData() {
   return {
-    ST: { profile: account || GUEST, settings: { goalMin: settings.goalMin, semesterStart: settings.semesterStart, ranking: account ? account.ranking !== false : false }, days: withSubj(allDays()) },
+    ST: { profile: account || GUEST, settings: { goalMin: settings.goalMin, semesterStart: settings.semesterStart, ranking: !!account }, days: withSubj(allDays()) },
     S: { state: stateNow(), comboSec: comboNow() },
     LG,
     LGM,
@@ -493,19 +498,30 @@ function editDdays() {
 
 //오늘 할 일 체크리스트 (이 브라우저에 저장, 어제 끝낸 일은 다음 날 자동으로 정리)
 let todos = LS.get(K.todos, []).filter((t) => !t.done || t.doneDate === dateKey());
-const saveTodos = () => LS.set(K.todos, todos);
+let todosAt = LS.get(K.todos + '-at', 0);                                  //마지막으로 바꾼 시각 (서버와 비교해 최신 쪽을 씀)
+function saveTodos() {
+  todosAt = Date.now();
+  LS.set(K.todos, todos);
+  LS.set(K.todos + '-at', todosAt);
+  clearTimeout(saveTodos.t);
+  saveTodos.t = setTimeout(sendTodos, 800);                                 //연달아 바꾸면 한 번에 보냄
+}
+async function sendTodos() {
+  if (!account) return;
+  try { await api('/api/todos', { userId: account.userId, token: account.token, todos, at: todosAt }); } catch {}
+}
 function renderTodos() {
   const box = $('#todo');
   if (!box) return;
   todos = todos.filter((t) => !t.done || t.doneDate === dateKey());     //날짜가 바뀌면 끝낸 일은 정리
   const done = todos.filter((t) => t.done).length;
   box.innerHTML = `
-    <div class="ph"><h2>오늘 할 일</h2><span class="sub">${todos.length ? `${done}/${todos.length}` : ''}</span></div>
+    <div class="ph"><h2>오늘 할 일 체크리스트</h2><span class="sub">${todos.length ? `${done}/${todos.length}` : ''}</span></div>
     <form class="todo-add" id="todoForm"><input class="input" id="todoIn" maxlength="60" placeholder="할 일을 적고 Enter" aria-label="할 일 추가" autocomplete="off"><button class="btn line" type="submit">추가</button></form>
     <ul class="todo-list">${todos.map((t) => `<li class="${t.done ? 'done' : ''}">
       <label><input type="checkbox" data-id="${t.id}" ${t.done ? 'checked' : ''}><span>${esc(t.text)}</span></label>
       <button type="button" class="todo-del" data-del="${t.id}" aria-label="${esc(t.text)} 지우기">×</button></li>`).join('')}</ul>
-    ${todos.length ? '' : '<div class="todo-empty">오늘 공부할 것을 적어 두고 하나씩 지워 보세요.</div>'}`;
+`;
   $('#todoForm').onsubmit = (e) => {
     e.preventDefault();
     const text = $('#todoIn').value.trim();
@@ -813,7 +829,6 @@ function viewSettings() {
         <div class="field"><label for="nick">닉네임</label><input class="input" id="nick" maxlength="12" value="${esc(account.nickname)}"></div>
       </div>
       <button class="btn line" id="saveP">소속 저장</button>
-      <div class="row"><div><b>랭킹 참여</b><span class="hint">끄면 내 공부 시간이 학교 점수에 더해지지 않아요.</span></div><button class="switch" id="rankSw" role="switch" aria-checked="${account.ranking !== false}" aria-label="랭킹 참여"></button></div>
     </section>` : ''}
     <section class="card sec">
       <h2>공부</h2>
@@ -841,7 +856,7 @@ function viewSettings() {
     <section class="card sec">
       <h2>계정</h2>
       <div class="row"><span class="hint" style="font-size:15px">로그아웃해도 기록은 서버에 남아요. 이름과 비밀번호로 다시 로그인하면 이어져요.</span><button class="btn line" id="logout">로그아웃</button></div>
-      <div class="row"><span class="hint" style="font-size:15px">계정을 지우면 서버의 학점·공부 기록이 모두 지워지고 되돌릴 수 없어요. 마지막으로 쓴 날부터 1년이 지나도 자동으로 지워져요. <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></span><button class="btn danger" id="del">계정 삭제</button></div>
+      <div class="row"><span class="hint" style="font-size:15px">계정을 지우면 모든 기록이 지워지고 되돌릴 수 없어요.</span><button class="btn danger" id="del" style="white-space:nowrap">계정 삭제</button></div>
     </section>` : ''}
   </div>`;
   $('#goalMin').onchange = (e) => { settings.goalMin = +e.target.value; saveSettings(); };
@@ -874,10 +889,6 @@ function viewSettings() {
       toast(r.schoolStatus === 'ok' ? `${r.school}로 저장했어요` : `'${r.school}' 등록을 요청했어요`);
       render();
     } catch (err) { toast(err.status === 409 ? '이미 쓰고 있는 이름이에요' : '저장하지 못했어요'); }
-  };
-  $('#rankSw').onclick = async () => {
-    const ranking = account.ranking === false;
-    try { await api('/api/profile', { userId: account.userId, token: account.token, ranking }); saveAccount({ ...account, ranking }); render(); } catch { toast('저장하지 못했어요'); }
   };
   if ($('#linkExt2')) $('#linkExt2').onclick = () => postExt('link', { account });
   $('#pwForm').onsubmit = async (e) => {
@@ -928,6 +939,7 @@ dash = createDash({
   onStart: () => start(),                                                //대항전 화면 아래 '오늘의 공부'에서 바로 보임
   onJoin: () => { location.hash = '#join'; },
   studySlot: true,
+  subjects: true,                                                       //과목별 공부 시간 칸 (과목은 사이트에서만 고름)
 });
 document.addEventListener('themechange', () => { if (view === 'settings') render(); });
 await boot();

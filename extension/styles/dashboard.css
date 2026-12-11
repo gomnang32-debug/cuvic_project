@@ -211,3 +211,7 @@ body { background: var(--bg); }
   .board .rk .bw { display: none; }
   .days .today-tag { display: none; }
 }
+
+/*요일별 막대도 공부 달력과 같은 색 단계 (.cal-c 색을 빌려 씀)*/
+.bars .bar.cal-c { padding: 0; aspect-ratio: auto; border-radius: 6px 6px 0 0; }
+.bars .bar.cal-c.l0 { background: var(--line2); }

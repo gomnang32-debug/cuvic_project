@@ -92,7 +92,6 @@ $('#aiKey').onchange = (e) => { setSettings({ aiKey: e.target.value.trim() }); t
 $('#aiModel').onchange = (e) => setSettings({ aiModel: e.target.value.trim() || 'claude-haiku-5-5' });
 
 // ---------- 계정 ----------
-$('#ranking').onclick = () => setSettings({ ranking: !ST.settings.ranking }, true);
 $('#demoLeague').onclick = () => setSettings({ demoLeague: !ST.settings.demoLeague }, true);
 $('#serverUrl').onchange = async (e) => {
   const url = e.target.value.trim().replace(/\/$/, '');
@@ -186,7 +185,6 @@ function render() {
   $('#semesterStart').value = s.semesterStart;
   if (document.activeElement !== $('#aiKey')) $('#aiKey').value = s.aiKey;
   $('#aiModel').value = s.aiModel;
-  $('#ranking').setAttribute('aria-checked', String(s.ranking));
   $('#demoLeague').setAttribute('aria-checked', String(s.demoLeague));
   if (document.activeElement !== $('#serverUrl')) $('#serverUrl').value = s.serverUrl;
   const p = ST.profile;
@@ -195,7 +193,6 @@ function render() {
     $('#pDept').value = p.dept;
     $('#pNick').value = p.nickname;
   }
-  $('#rankDesc').textContent = p ? `${[p.school + (p.schoolStatus && p.schoolStatus !== 'ok' ? ' (등록 대기)' : ''), p.dept, p.nickname].filter(Boolean).join(' · ')}. 끄면 점수를 보내지 않아요.` : '아직 소속이 없어요. 위에서 저장하세요.';
 }
 render();
 

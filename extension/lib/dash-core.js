@@ -113,11 +113,11 @@ export function createDash(opts) {
         const name = buildingOf(k + off);
         img = w.grade === 'F' ? 'dirt' : 'b' + pad((k + off) % BUILDINGS.length);
         tip = `${md(w.start)} 주 · ${w.grade === 'F' ? '공사 중단' : name} · ${w.grade} · ${w.hours.toFixed(1)}시간`;
-        badge = `<span class="gb g${w.grade[0]}" style="left:${pct(sx, 540)};top:${pct(sy + 34, 330)}">${w.grade}</span>`;
+        badge = `<span class="gb g${w.grade[0]}" style="left:${pct(sx, 540)};top:${pct(sy + 20, 330)}">${w.grade}</span>`;
       } else if (cur && k === shown.length) {
         img = 'cur';
         tip = `이번 주 공사 중 · 예상 ${cur.grade} · ${cur.hours.toFixed(1)}시간`;
-        badge = `<span class="gb now" style="left:${pct(sx, 540)};top:${pct(sy + 34, 330)}">공사 중</span>`;
+        badge = `<span class="gb now" style="left:${pct(sx, 540)};top:${pct(sy + 20, 330)}">공사 중</span>`;
       } else img = 'empty' + (k % 3);
       return { d: i + j, badge, html: `<img src="${base}${img}.png" alt="" style="left:${pct(sx - 55, 540)};top:${pct(sy - 46, 330)};width:${pct(110, 540)}" ${tip ? `title="${esc(tip)}"` : ''}>` };
     });
@@ -153,7 +153,9 @@ export function createDash(opts) {
       const h = sec / 3600;
       const fut = i > todayIdx;
       const isT = i === todayIdx;
-      return `<div class="c">${fut ? '' : `<span class="v" style="color:${isT ? 'var(--blue)' : ''}">${h.toFixed(1)}</span>`}<div class="bar" style="height:${fut ? 6 : Math.max(2, Math.round((h / maxH) * H))}px;background:${fut ? 'transparent' : isT ? 'var(--blue)' : 'var(--blue-mid)'};${fut ? 'border:1px dashed var(--line2)' : ''}"></div></div>`;
+      const goal = ST.settings.goalMin * 60;
+      const lv = sec < 60 ? 0 : sec < goal * 0.25 ? 1 : sec < goal * 0.5 ? 2 : sec < goal ? 3 : 4;
+      return `<div class="c">${fut ? '' : `<span class="v" style="${isT ? 'font-weight:700' : ''}">${h.toFixed(1)}</span>`}<div class="bar ${fut ? '' : 'cal-c l' + lv}" style="height:${fut ? 6 : Math.max(2, Math.round((h / maxH) * H))}px;${fut ? 'background:transparent;border:1px dashed var(--line2)' : ''}"></div></div>`;
     }).join('');
     const goalY = Math.round(((ST.settings.goalMin / 60) / maxH) * H);
     const hm = Math.max(...gw.heat, 1);
@@ -196,6 +198,7 @@ export function createDash(opts) {
           <div class="wknav"><button data-wk="-1" aria-label="이전 주" ${weekOff <= minOff ? 'disabled' : ''}>‹</button><span>${gLabel} · ${md(gStart)} – ${md(gEnd)} · ${gHours.toFixed(1)}시간</span><button data-wk="1" aria-label="다음 주" ${weekOff >= 0 ? 'disabled' : ''}>›</button></div></div>
         <div class="bars">${bars}<div class="goal-line" style="bottom:${goalY}px"><span>목표 ${ST.settings.goalMin / 60}h</span></div></div>
         <div class="days">${DOW.map((d, i) => `<span style="font-weight:${i === todayIdx ? 700 : 400}">${d}${i === todayIdx ? '<span class="today-tag"> (오늘)</span>' : ''}</span>`).join('')}</div>
+        <div class="cal-legend"><span>적음</span>${[0, 1, 2, 3, 4].map((l) => `<i class="cal-c l${l}"></i>`).join('')}<span>많음 (하루 목표 ${dur(ST.settings.goalMin * 60)})</span></div>
         <div class="dlabel"><span>요일별 이탈</span><span class="sub">${gLabel} ${gDist}회</span></div>
         <div class="dbars">${distBars}</div>
         <div style="margin-top:28px;font-size:15px;font-weight:700">시간대별 · ${gLabel} 합계</div>
@@ -209,9 +212,9 @@ export function createDash(opts) {
         <div class="campus">${campusArt(weeks, w)}</div>
       </div>
     </div>
-    <div class="grid2">
+    <div class="${opts.subjects ? 'grid2' : ''}">
       ${calendarPanel(now)}
-      ${subjectPanel(gStart, gLabel)}
+      ${opts.subjects ? subjectPanel(gStart, gLabel) : ''}
     </div>
     </div>`;
   }
@@ -289,7 +292,7 @@ export function createDash(opts) {
       <div style="position:relative;z-index:1">
         <span class="tagl"><span class="dot live" style="background:#F97316;color:#F97316;width:8px;height:8px"></span>${isMonth() ? `${Number(LG.month.slice(5))}월 학교 대항전` : '오늘의 학교 대항전'}</span>
         <h1>공부한 만큼, <em>학교 점수가 올라요</em></h1>
-        <div class="sub">${isMonth() ? '한 달 동안 매일의 점수가 쌓여요. 매달 1일 0시에 새 판이 열려요.' : '공부 1분이 우리 학교 1점. 매일 0시에 새 판이 열려요.'}</div>
+        <div class="sub">${isMonth() ? '한 달 동안 매일의 점수가 쌓여요. 매달 1일 0시에 초기화돼요.' : '공부 1분이 우리 학교 1점. 매일 0시에 초기화돼요.'}</div>
         ${!me && ST.profile.schoolStatus && ST.profile.schoolStatus !== 'ok' ? `<div class="box" style="margin-top:18px"><div class="lbl">${ST.profile.schoolStatus === 'rejected' ? '등록이 거절된 학교' : '학교 등록 대기 중'}</div><div style="font-size:22px;font-weight:700;margin:4px 0">${esc(ST.profile.school)}</div><div class="lbl">${ST.profile.schoolStatus === 'rejected' ? '설정 › 랭킹·계정에서 목록에 있는 학교를 다시 골라 주세요.' : '목록에 없는 학교라 승인되면 대항전 점수에 더해져요. 같은 학교 학생 3명이 가입하면 자동 승인돼요. 그동안 공부 기록과 학점은 그대로 쌓여요.'}</div></div>` : ''}
         ${me ? `<div class="rankbig"><span class="r">${me.rank}위</span><div><div class="s" data-live="${esc(me.name)}" data-by="score">${fmtNum(me.live)}점</div><div class="u">${esc(me.name)} · ${fmtNum(byScore.length)}개 학교 중 · 1인 평균 ${avgRank}위</div></div></div>
         <div class="meta"><span><span class="dot live green" style="width:8px;height:8px;background:#4ADE80;color:#4ADE80"></span> 지금 공부 중 <b>${fmtNum(me.studying)}</b>명</span><span>참여 <b>${fmtNum(me.members)}</b>명</span><span>분당 <b>+${fmtNum(me.studying)}</b>점</span></div>` : ''}
@@ -307,7 +310,6 @@ export function createDash(opts) {
           <div class="lbl" style="margin-top:8px">다음 콤보(+5점)까지 ${S.state === 'study' ? `${25 - Math.floor((S.comboSec || 0) / 60)}분` : opts.comboHint}</div>
           <div class="bar"><i style="width:${comboPct}%"></i></div>
           ${S.state === 'study' ? '' : `<button class="btn" id="startNow" style="margin-top:12px;background:var(--yellow);color:var(--on-yellow);width:100%">${opts.startLabel}</button>`}
-          ${ST.settings.ranking ? '' : '<div class="lbl" style="margin-top:8px;color:#FDBA74">랭킹 참여가 꺼져 있어 내 점수가 학교에 더해지지 않아요.</div>'}
         </div>`}
       </div>
     </div>
@@ -327,7 +329,7 @@ export function createDash(opts) {
       <div class="panel board">
         <div class="ph"><h2>전체 학교 순위</h2><div class="seg"><button data-by="score" class="${rankBy === 'score' ? 'on' : ''}">총점</button><button data-by="avg" class="${rankBy === 'avg' ? 'on' : ''}">1인 평균</button></div></div>
         <div id="board">${boardRows}</div>
-        <div class="foot">${rankBy === 'score' ? '총점은 참여 인원이 많을수록 유리해요. 1인 평균에서는 작은 학교도 1위를 할 수 있어요.' : '1인 평균 = 학교 총점 ÷ 참여 인원.'} 숫자는 공부 중인 인원만큼 실시간으로 올라가요.${lg.some((x) => x.demo) ? ' 노란 "실사용자" 표시가 없는 학교는 시연용 데이터예요.' : ''}</div>
+        <div class="foot">${rankBy === 'score' ? '총점은 참여 인원이 많을수록 유리해요. 1인 평균에서는 작은 학교도 1위를 할 수 있어요.' : '1인 평균 = 학교 총점 ÷ 참여 인원.'} 숫자는 공부 중인 인원만큼 실시간으로 올라가요.</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
         <div class="panel">
@@ -347,7 +349,7 @@ export function createDash(opts) {
         <div><b>1분 = 1점</b>공부 탭에 머문 1분이 우리 학교 점수 1점이 돼요.</div>
         <div><b>+5 콤보</b>딴짓 없이 25분을 이어서 공부할 때마다 보너스 5점을 받아요.</div>
         <div><b>0점</b>딴짓하거나 자리를 비운 시간, 브라우저 밖에 있던 시간은 점수가 없어요.</div>
-        <div><b>0시 리셋</b>매일 0시에 새 판이 열려요. 총점 순위와 1인 평균 순위를 함께 봐요.</div>
+        <div><b>0시 리셋</b>매일 0시에 초기화돼요. 총점 순위와 1인 평균 순위를 함께 봐요.</div>
       </div>
     </div>`;
   }

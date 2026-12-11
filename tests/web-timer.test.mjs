@@ -374,3 +374,28 @@ test('D-day: 공부하기 화면에서 시험 날짜를 넣으면 D-N으로 보�
   assert.match(await page.textContent('#ddays'), /기말고사\s*D-5/);
   await page.close();
 });
+
+test('오늘 할 일 체크리스트: 가입한 사람은 서버에 저장돼서 다른 컴퓨터에서 로그인해도 보임', async () => {
+  const nick = '할일' + Math.random().toString(36).slice(2, 6);
+  const page = await openAndJoin(nick);
+  await page.fill('#todoIn', '운영체제 과제');
+  await page.press('#todoIn', 'Enter');
+  await page.check('.todo-list li:first-child input[type=checkbox]');
+  await page.clock.runFor(2000);                                         //모아서 보내기
+  await page.waitForTimeout(500);
+  //다른 컴퓨터(새 브라우저)에서 로그인
+  const ctx = await browser.newContext();
+  const p2 = await ctx.newPage();
+  await p2.goto(srv.url + '/#join');
+  await p2.click('#loginBtn');
+  await p2.fill('#lgName', nick);
+  await p2.fill('#lgPw', '1234');
+  await p2.click('#lgGo');
+  await p2.waitForSelector('#logoutTop:not([hidden])');
+  await p2.evaluate(() => (location.hash = '#study'));
+  await p2.waitForSelector('.todo-list li');
+  assert.deepEqual(await p2.locator('.todo-list li span').allTextContents(), ['운영체제 과제']);
+  assert.equal(await p2.locator('.todo-list li.done').count(), 1);
+  await ctx.close();
+  await page.close();
+});
