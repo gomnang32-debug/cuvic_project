@@ -4,7 +4,7 @@
 import { createDash, VIEW_TITLES } from '/lib/dash-core.js';
 import { resolveSchool, searchSchools, ALL_SCHOOLS } from '/lib/schools.js';
 import { DEPTS, ranked, userScore } from '/lib/sim.js';
-import { dateKey, pad, hms, dur, fmtNum, hourOf, ymd, clock } from '/lib/util.js';
+import { dateKey, pad, hms, dur, fmtNum, hourOf, ymd, clock, parseKey } from '/lib/util.js';
 import { weekReport, defaultSemesterStart, TARGET_HOURS } from '/lib/grade.js';
 import { mergeToday, deduct, gross } from '/lib/daysync.js';
 
@@ -536,28 +536,34 @@ function editPlan(date) {
   const draw = () => `<h2>일정 추가</h2>
     <form class="plan-form" id="planForm">
       <input class="input" id="plTitle" maxlength="20" placeholder="예: 자료구조 기말고사" aria-label="일정 이름" autocomplete="off">
-      <div class="plan-row"><input class="input" type="date" id="plDate" value="${day}" aria-label="날짜">
+      <div class="plan-row"><label class="pd"><span>시작</span><input class="input" type="date" id="plDate" value="${day}" aria-label="시작 날짜"></label><label class="pd"><span>끝 (선택)</span><input class="input" type="date" id="plEnd" min="${day}" aria-label="끝나는 날짜"></label></div>
+      <div class="plan-row">
         <div class="seg" role="group" aria-label="종류">${KIND.map(([k, n]) => `<button type="button" data-kind="${k}" class="${k === kind ? 'on' : ''}">${n}</button>`).join('')}</div></div>
       <button class="btn go" type="submit">추가하기</button>
     </form>
-    ${plans.filter((p) => p.date === day).length ? `<div class="lbl" style="margin:16px 0 4px">${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 일정</div><ul class="todo-list">${plans.filter((p) => p.date === day).map((p) => `<li><span style="flex:1;padding:10px 0;font-size:16px">${esc(p.title)}</span><button type="button" class="todo-del" data-pdel="${esc(p.id)}" aria-label="${esc(p.title)} 지우기">×</button></li>`).join('')}</ul>` : ''}
+    ${plans.filter((p) => p.date <= day && (p.end || p.date) >= day).length ? `<div class="lbl" style="margin:16px 0 4px">${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 일정</div><ul class="todo-list">${plans.filter((p) => p.date <= day && (p.end || p.date) >= day).map((p) => `<li><span style="flex:1;padding:10px 0;font-size:16px">${esc(p.title)}</span><button type="button" class="todo-del" data-pdel="${esc(p.id)}" aria-label="${esc(p.title)} 지우기">×</button></li>`).join('')}</ul>` : ''}
     <button class="btn line" id="plClose" style="margin-top:12px;width:100%">닫기</button>`;
   const m = modal(draw());
   const bind = () => {
     $('#plTitle', m).focus();
+    $('#plDate', m).onchange = (e) => { $('#plEnd', m).min = e.target.value; };
     $$('[data-kind]', m).forEach((b) => (b.onclick = () => { kind = b.dataset.kind; $$('[data-kind]', m).forEach((x) => x.classList.toggle('on', x === b)); }));
     $('#planForm', m).onsubmit = (e) => {
       e.preventDefault();
       const title = $('#plTitle', m).value.replace(/[<>]/g, '').trim();
       const d = $('#plDate', m).value;
+      const end = $('#plEnd', m).value;
       if (!title) return toast('일정 이름을 적어 주세요');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return toast('날짜를 골라 주세요');
+      if (end && end < d) return toast('끝나는 날은 시작하는 날 뒤로 골라 주세요');
+      if (end && (parseKey(end) - parseKey(d)) / 86400000 > 92) return toast('기간은 3달 안으로 정해 주세요');
       if (plans.length >= 60) return toast('일정은 60개까지 적을 수 있어요');
-      plans.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: d, title, kind });
+      plans.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: d, ...(end && end > d ? { end } : {}), title, kind });
       plans.sort((a, b) => a.date.localeCompare(b.date));
       savePlans();
       modal(null);
-      toast(`${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일에 '${title}'을 넣었어요`);
+      const md = (x) => `${Number(x.slice(5, 7))}월 ${Number(x.slice(8))}일`;
+      toast(end && end > d ? `${md(d)} ~ ${md(end)}에 '${title}'을 넣었어요` : `${md(d)}에 '${title}'을 넣었어요`);
     };
     $$('[data-pdel]', m).forEach((b) => (b.onclick = () => { plans = plans.filter((p) => p.id !== b.dataset.pdel); savePlans(); m.querySelector('.card').innerHTML = draw(); bind(); }));
     $('#plClose', m).onclick = () => modal(null);

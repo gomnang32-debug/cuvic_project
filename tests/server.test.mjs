@@ -358,11 +358,13 @@ test('시드 데이터: 서울대가 1위, 충북대가 2위 (하루·한 달 �
 
 test('달력 일정: 저장하면 /api/me로 돌려받고, 이상한 값은 정리됨', async () => {
   const u = (await join('충북대', '일정테스트')).json;
-  const r = await api(srv.url, '/api/plans', { userId: u.userId, token: u.token, at: Date.now(), plans: [{ id: 'a', date: '2026-12-18', title: '<b>기말</b>', kind: 'exam' }, { date: 'x', title: '', kind: 'zzz' }] });
+  const r = await api(srv.url, '/api/plans', { userId: u.userId, token: u.token, at: Date.now(), plans: [{ id: 'a', date: '2026-12-14', end: '2026-12-18', title: '<b>기말</b>', kind: 'exam' }, { date: 'x', title: '', kind: 'zzz', end: '2026-01-01' }, { date: '2026-12-01', end: '2026-11-01', title: '거꾸로' }] });
   assert.equal(r.status, 200);
   const me = (await api(srv.url, '/api/me', { userId: u.userId, token: u.token })).json;
-  assert.equal(me.plans.length, 2);
+  assert.equal(me.plans.length, 3);
   assert.equal(me.plans[0].kind, 'exam');
+  assert.equal(me.plans[0].end, '2026-12-18', '여러 날 일정의 끝 날짜가 저장 안 됨');
+  assert.equal(me.plans[2].end, undefined, '끝이 시작보다 앞이면 하루 일정으로');
   assert.equal(me.plans[1].kind, 'etc');
   assert.match(me.plans[1].date, /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(!me.plans[0].title.includes('<'));

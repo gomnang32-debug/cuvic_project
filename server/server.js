@@ -658,12 +658,18 @@ const routes = {
     const u = auth(b);
     if (!u) return [401, { error: 'auth' }];
     if (!Array.isArray(b.plans)) return [400, { error: 'bad' }];
-    u.plans = b.plans.slice(0, 60).map((x) => ({
-      id: clean(x?.id, 20) || Math.random().toString(36).slice(2, 10),
-      date: /^\d{4}-\d{2}-\d{2}$/.test(x?.date) ? x.date : dateKey(),
-      title: clean(x?.title, 20) || '일정',
-      kind: ['exam', 'task', 'etc'].includes(x?.kind) ? x.kind : 'etc',
-    }));
+    const day = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(parseKey(v).getTime());
+    u.plans = b.plans.slice(0, 60).map((x) => {
+      const date = day(x?.date) ? x.date : dateKey();
+      const end = day(x?.end) && x.end > date && x.end <= dateKey(parseKey(date).getTime() + 93 * 86400000) ? x.end : null; //여러 날 일정 (최대 약 3달)
+      return {
+        id: clean(x?.id, 20) || Math.random().toString(36).slice(2, 10),
+        date,
+        ...(end ? { end } : {}),
+        title: clean(x?.title, 20) || '일정',
+        kind: ['exam', 'task', 'etc'].includes(x?.kind) ? x.kind : 'etc',
+      };
+    });
     u.plansAt = Math.min(Date.now(), Number(b.at) || Date.now());
     save();
     return { ok: true };
