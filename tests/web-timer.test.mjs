@@ -399,3 +399,22 @@ test('오늘 할 일 체크리스트: 가입한 사람은 서버에 저장돼서
   await ctx.close();
   await page.close();
 });
+
+test('확장 프로그램이 지운 계정을 넘겨줘도 받지 않고(화면 깜빡임 방지), 확장 프로그램에 그 계정을 놓으라고 알림', async () => {
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    window.__sent = [];
+    window.addEventListener('message', (e) => { if (e.data?.source === 'build-site') window.__sent.push(e.data); });
+  });
+  await page.goto(srv.url + '/#battle');
+  await page.waitForSelector('#joinTop:not([hidden])');
+  for (let k = 0; k < 3; k++) {
+    await page.evaluate(() => window.postMessage({ source: 'build-ext', type: 'account', account: { userId: 'gone', token: 'deleted', school: '충북대학교', nickname: '지운계정' } }, location.origin));
+    await page.waitForTimeout(400);
+  }
+  assert.equal(await page.isVisible('#joinTop'), true, '지운 계정으로 로그인됨');
+  assert.equal(await page.evaluate(() => localStorage.getItem('build-account')), null);
+  const unl = await page.evaluate(() => window.__sent.filter((m) => m.type === 'unlink').map((m) => m.userId));
+  assert.deepEqual(unl, ['gone'], '확장 프로그램에 계정을 놓으라고 한 번만 알려야 함');
+  await page.close();
+});

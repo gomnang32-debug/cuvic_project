@@ -352,7 +352,7 @@ function pageSnapshot() {
   const p = s.profile;
   return { ...s, settings: undefined, profile: p ? { userId: p.userId, nickname: p.nickname, school: p.school, dept: p.dept } : null };
 }
-const PAGE_TYPES = new Set(['status', 'siteHello', 'siteLink', 'toggle']);
+const PAGE_TYPES = new Set(['status', 'siteHello', 'siteLink', 'siteUnlink', 'toggle']);
 
 chrome.runtime.onInstalled.addListener(async (info) => {
   await setup();
@@ -600,6 +600,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         if (!a && p?.token && originOf(ST.settings.serverUrl) === msg.origin) return { account: { ...p, ranking: ST.settings.ranking } };
         return {};
       }
+      case 'siteUnlink': // 사이트에서 로그아웃·계정 삭제: 같은 계정이면 확장 프로그램도 로그아웃 (측정·소속은 그대로, 서버로는 안 보냄)
+        if (ST.profile?.userId && ST.profile.userId === msg.userId) {
+          const { userId, token, ...rest } = ST.profile;
+          ST.profile = { ...rest, online: false };
+          await persist();
+        }
+        return { ok: true };
       case 'siteLink': // 사이트에서 '이 계정으로 연결' 누름
         if (!msg.account?.token) return {};
         adopt(msg.account, msg.origin);

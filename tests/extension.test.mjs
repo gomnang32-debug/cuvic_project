@@ -172,3 +172,27 @@ test('보안: 서버 주소를 배포 주소로 바꾸면 로컬 8787 페이지�
     await send({ type: 'set', data: { settings: { ...st.settings } } });
   }
 });
+
+test('사이트에서 로그아웃·계정 삭제하면 확장 프로그램도 그 계정을 놓아서, 사이트에 지운 계정을 다시 넘기지 않음', async () => {
+  const st = await send({ type: 'state' });
+  await send({ type: 'set', data: { settings: { ...st.settings, serverUrl: 'http://localhost:8787' }, profile: { ...(st.profile || {}), school: '충북대학교', nickname: '삭제테스트', userId: 'u-del', token: 't-del' } } });
+  try {
+    const p = await openLocal('http://localhost:8787');
+    //계정 없는 사이트가 인사하면 확장 프로그램 계정을 넘겨줌 (지우기 전)
+    await p.evaluate(() => window.postMessage({ source: 'build-site', type: 'hello', account: null }, location.origin));
+    await sleep(800);
+    assert.ok((await p.evaluate(() => window.__got)).some((m) => m.type === 'account'), '지우기 전에는 계정을 넘겨줘야 함');
+    //사이트에서 로그아웃(계정 삭제) → 확장 프로그램도 놓음
+    await p.evaluate(() => { window.__got = []; window.postMessage({ source: 'build-site', type: 'unlink', userId: 'u-del' }, location.origin); });
+    await sleep(800);
+    const prof = (await send({ type: 'state' })).profile;
+    assert.equal(prof.token, undefined, '확장 프로그램에 지운 계정 토큰이 남음');
+    assert.equal(prof.school, '충북대학교', '소속은 그대로 둬야 함');
+    await p.evaluate(() => { window.__got = []; window.postMessage({ source: 'build-site', type: 'hello', account: null }, location.origin); });
+    await sleep(800);
+    assert.ok(!(await p.evaluate(() => window.__got)).some((m) => m.type === 'account'), '지운 계정을 사이트에 다시 넘김 (화면이 깜빡이는 원인)');
+    await p.close();
+  } finally {
+    await send({ type: 'set', data: { settings: { ...st.settings }, profile: st.profile } });
+  }
+});

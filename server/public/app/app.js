@@ -53,7 +53,7 @@ function modal(html) {
   m.hidden = false;
   return m;
 }
-function saveAccount(a) { account = a; a ? LS.set(K.account, a) : LS.del(K.account); postExt('hello', { account }); }
+function saveAccount(a) { account = a; a ? LS.set(K.account, a) : LS.del(K.account); if (a) postExt('hello', { account }); }  //로그아웃 땐 확장 프로그램에 계정을 다시 달라고 하지 않음
 function saveSettings() { LS.set(K.settings, settings); }
 const saveDays = () => { LS.set(K.days, localDays); LS.set(K.subj, subj); };
 
@@ -74,6 +74,7 @@ const saveTimer = () => LS.set(K.timer, { running: timer.running, comboSec: time
 
 // ---------- 확장 프로그램 연결 ----------
 function postExt(type, data = {}) { window.postMessage({ source: 'build-site', type, ...data }, location.origin); }
+const badAccounts = new Set();                                            //확장 프로그램이 줬지만 서버가 거절한 계정
 const extLinked = () => !!account && ext.present && ext.status?.profile?.userId === account?.userId && Date.now() - ext.at < 8000;
 window.addEventListener('message', (e) => {
   if (e.source !== window || e.data?.source !== 'build-ext') return;
@@ -97,9 +98,19 @@ window.addEventListener('message', (e) => {
     }
     if (was !== extLinked()) render();
   } else if (m.type === 'account' && m.account && !account) {
-    saveAccount(m.account);
-    toast('확장 프로그램 계정으로 연결했어요');
-    boot();
+    //확장 프로그램이 준 계정이 지금도 쓸 수 있는지 먼저 확인 (지운 계정·다른 곳에서 로그인해 끊긴 계정이면 받지 않고 확장 프로그램도 끊음)
+    const a = m.account;
+    if (badAccounts.has(a.userId)) return;
+    api('/api/me', { userId: a.userId, token: a.token }).then(() => {
+      if (account) return;
+      saveAccount(a);
+      toast('확장 프로그램 계정으로 연결했어요');
+      boot();
+    }).catch((err) => {
+      if (err.status !== 401) return;
+      badAccounts.add(a.userId);
+      postExt('unlink', { userId: a.userId });
+    });
   } else if (m.type === 'linked') {
     toast('확장 프로그램과 연결됐어요. 이제 다른 탭의 공부도 자동으로 재요');
   }
@@ -316,6 +327,7 @@ async function loadLeague() {
 /** expired: 서버가 토큰을 받아 주지 않음 (다른 기기에서 로그인했거나 로그아웃됨) */
 function logout(expired) {
   if (!expired && account) api('/api/logout', { userId: account.userId, token: account.token }).catch(() => {});
+  if (account) postExt('unlink', { userId: account.userId });              //확장 프로그램도 같은 계정에서 로그아웃
   if (timer.running) { timer.running = false; saveTimer(); }
   saveAccount(null);
   serverDays = {};

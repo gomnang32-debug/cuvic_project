@@ -25,6 +25,9 @@
       if (r?.account) post('account', { account: r.account });
       if (r?.linked) post('linked');
       status();
+    } else if (m.type === 'unlink') {
+      await send({ type: 'siteUnlink', userId: m.userId });
+      status();
     } else if (m.type === 'toggle') {
       await send({ type: 'toggle', on: m.on });
       status();
