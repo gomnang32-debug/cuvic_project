@@ -76,12 +76,17 @@ export function createDash(opts) {
       monthList.push(p);
       for (let t = parseKey(p.date > mFirst ? p.date : mFirst).getTime(); dateKey(t) <= (end < mLast ? end : mLast); t += 86400000) (byDate[dateKey(t)] ||= []).push(p);
     }
-    //여러 날 일정마다 줄 자리(0, 1, …)를 정해 둠: 겹치지 않으면 같은 자리를 다시 씀 → 줄이 날마다 위아래로 튀지 않음
-    const lane = new Map(), laneEnd = [];
-    for (const p of monthList.filter((x) => x.end && x.end > x.date).sort((a, b) => a.date.localeCompare(b.date) || b.end.localeCompare(a.end))) {
-      let i = laneEnd.findIndex((e) => e < p.date);
-      if (i < 0) i = laneEnd.length;
-      laneEnd[i] = p.end;
+    //일정마다 색을 하나씩 (시작 순서대로 돌려 써서 겹치는 일정끼리는 색이 다름)
+    const color = new Map();
+    monthList.sort((a, b) => a.date.localeCompare(b.date) || (b.end || b.date).localeCompare(a.end || a.date) || String(a.id).localeCompare(String(b.id)));
+    monthList.forEach((p, i) => color.set(p, PLAN_COLORS[i % PLAN_COLORS.length]));
+    //일정마다 줄 자리(0, 1, 2…)를 정함: 긴 일정부터, 기간 동안 비어 있는 가장 위 줄 → 줄이 날마다 위아래로 튀지 않음
+    const lane = new Map(), used = {};
+    for (const p of [...monthList].sort((a, b) => a.date.localeCompare(b.date) || (b.end || b.date).localeCompare(a.end || a.date))) {
+      const ds = Object.keys(byDate).filter((k) => byDate[k].includes(p));
+      let i = 0;
+      while (ds.some((k) => used[k]?.has(i))) i++;
+      for (const k of ds) (used[k] ||= new Set()).add(i);
       lane.set(p, i);
     }
     let total = 0, studied = 0;
@@ -94,11 +99,17 @@ export function createDash(opts) {
       const lv = sec < 60 ? 0 : sec < goal * 0.25 ? 1 : sec < goal * 0.5 ? 2 : sec < goal ? 3 : 4;
       const ps = byDate[k] || [];
       const tip = `${m}월 ${d}일 · ${sec >= 60 ? dur(sec) : '공부 안 함'}${ps.map((p) => ' · ' + p.title).join('')}`;
-      //여러 날 일정: 시작일·월요일·1일에만 이름을 쓰고, 기간 안의 날은 아래에 색 줄을 이어 그림
+      //일정 줄 (3줄까지): 여러 날 일정은 칸을 이어 색 막대로, 이름은 시작일·월요일·1일에만 (막대 길이만큼 글자가 넘어가도 됨)
       const wd = (lead + d - 1) % 7;                                        //0 = 월요일
-      const named = ps.filter((p) => !p.end || p.end <= p.date || p.date === k || wd === 0 || d === 1);
-      const bars = ps.filter((p) => lane.has(p) && lane.get(p) < 2).map((p) => `<i class="span-bar ${p.kind}${p.date === k ? ' s' : ''}${p.end === k ? ' e' : ''}" style="bottom:${4 + lane.get(p) * 5}px"></i>`).join(''); //줄은 2개까지
-      cells.push(`<${plans ? `button type="button" data-cal="${k}"` : 'span'} class="cal-c l${lv}${k === todayK ? ' today' : ''}${k > todayK ? ' future' : ''}${ps.length ? ' has-plan' : ''}" title="${esc(tip)}"><span>${d}</span>${named.slice(0, 1).map((p) => `<i class="pl ${p.kind}"><span>${esc(p.title)}</span>${named.length > 1 ? `<b class="more">+${named.length - 1}</b>` : ''}</i>`).join('')}${bars}</${plans ? 'button' : 'span'}>`);
+      const evs = ps.filter((p) => lane.get(p) < 3).map((p) => {
+        const end = p.end && p.end > p.date ? p.end : p.date;
+        const multi = end > p.date;
+        const head = p.date === k || wd === 0 || d === 1;
+        const segDays = Math.min(7 - wd, Math.round((parseKey(end < mLast ? end : mLast) - parseKey(k)) / 86400000) + 1); //이 주에서 이어지는 칸 수
+        return `<i class="ev${multi ? ' multi' : ''}${p.date === k ? ' s' : ''}${end === k ? ' e' : ''}${wd === 0 ? ' ws' : ''}${wd === 6 ? ' we' : ''}" style="--c:${color.get(p)};top:${24 + lane.get(p) * 19}px">${head ? `<span style="max-width:calc(${segDays * 100}% + ${(segDays - 1) * 6}px - 8px)">${esc(p.title)}</span>` : ''}</i>`;
+      }).join('');
+      const hidden = ps.filter((p) => lane.get(p) >= 3).length;
+      cells.push(`<${plans ? `button type="button" data-cal="${k}"` : 'span'} class="cal-c l${lv}${plans ? ' tall' : ''}${k === todayK ? ' today' : ''}${k > todayK ? ' future' : ''}${ps.length ? ' has-plan' : ''}" title="${esc(tip)}"><span class="dn">${d}</span>${evs}${hidden ? `<b class="ev-more">+${hidden}</b>` : ''}</${plans ? 'button' : 'span'}>`);
     }
     const firstKey = Object.keys(ST.days).sort()[0];
     const minM = firstKey ? (Number(firstKey.slice(0, 4)) - t.y) * 12 + (Number(firstKey.slice(5, 7)) - t.m) : 0;
@@ -108,12 +119,13 @@ export function createDash(opts) {
       <div class="cal-h">${DOW.map((d) => `<span>${d}</span>`).join('')}</div>
       <div class="cal">${cells.join('')}</div>
       <div class="cal-legend"><span>적음</span>${[0, 1, 2, 3, 4].map((l) => `<i class="cal-c l${l}"></i>`).join('')}<span>많음 (하루 목표 ${dur(goal)})</span></div>
-      ${plans ? planList(monthList.sort((a, b) => a.date.localeCompare(b.date)), todayK, m) : ''}
+      ${plans ? planList(monthList, todayK, m, color) : ''}
     </div>`;
   }
   const KIND = { exam: '시험', task: '과제', etc: '일정' };
+  const PLAN_COLORS = ['#3B82F6', '#F59E0B', '#10B981', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6', '#F97316']; //일정 색 (돌려 씀)
   /** 달력 아래 그달 일정 목록 */
-  function planList(list, todayK, m) {
+  function planList(list, todayK, m, color) {
     const md2 = (x) => `${Number(x.slice(5, 7))}/${Number(x.slice(8))}`;
     const dd = (p) => {
       const end = p.end && p.end > p.date ? p.end : p.date;
@@ -124,7 +136,7 @@ export function createDash(opts) {
     };
     return `<div class="plans">
       <div class="plans-h"><b>${m}월 일정</b><button type="button" class="btn line sm" data-plan-add>+ 일정 추가</button></div>
-      ${list.length ? `<ul>${list.map((p) => `<li class="${(p.end && p.end > p.date ? p.end : p.date) < todayK ? 'past' : ''}"><i class="pl ${p.kind}">${KIND[p.kind] || '일정'}</i><span class="t">${esc(p.title)}</span><span class="d">${md2(p.date)}${p.end && p.end > p.date ? ` – ${md2(p.end)}` : ''} · ${dd(p)}</span><button type="button" class="todo-del" data-plan-del="${esc(p.id)}" aria-label="${esc(p.title)} 지우기">×</button></li>`).join('')}</ul>` : '<div class="plans-empty">날짜를 누르면 시험·과제 일정을 적을 수 있어요.</div>'}
+      ${list.length ? `<ul>${list.map((p) => `<li class="${(p.end && p.end > p.date ? p.end : p.date) < todayK ? 'past' : ''}"><i class="sw" style="--c:${color.get(p)}"></i><i class="kd">${KIND[p.kind] || '일정'}</i><span class="t">${esc(p.title)}</span><span class="d">${md2(p.date)}${p.end && p.end > p.date ? ` – ${md2(p.end)}` : ''} · ${dd(p)}</span><button type="button" class="todo-del" data-plan-del="${esc(p.id)}" aria-label="${esc(p.title)} 지우기">×</button></li>`).join('')}</ul>` : '<div class="plans-empty">날짜를 누르면 시험·과제 일정을 적을 수 있어요.</div>'}
     </div>`;
   }
 

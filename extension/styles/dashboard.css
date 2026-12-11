@@ -195,41 +195,37 @@ body { background: var(--bg); }
 .hero .mnav { margin-left: 10px; vertical-align: middle; }
 .hero .mnav button { width: 28px; height: 28px; font-size: 16px; }
 
-/*공부 달력 일정 (시험·과제·일정)*/
+/*공부 달력 일정: 일정마다 색 하나, 칸마다 3줄까지*/
 button.cal-c { border: 0; font: inherit; font-family: var(--mono); font-size: 13px; cursor: pointer; text-align: left; }
-.cal-c { flex-direction: column; gap: 3px; }
-.cal button.cal-c, .cal span.cal-c { height: 54px; }                  /*아래에 기간 줄 2개 자리*/
 button.cal-c:hover { outline: 2px solid var(--line2); outline-offset: 1px; }
-.cal-c .pl { max-width: 100%; }
-.pl { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-style: normal; font-family: var(--sans, inherit); font-size: 11px; font-weight: 600; line-height: 1.3; color: inherit; white-space: nowrap; overflow: hidden; }
-.pl::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: #34D399; }  /*종류는 점 색으로만*/
-.pl.exam::before { background: #F87171; }
-.pl.task::before { background: #FBBF24; }
-.pl .more { flex: none; font-weight: 600; opacity: .75; }
-.cal-c .pl { display: flex; min-width: 0; }
-.cal-c .pl > * { overflow: hidden; text-overflow: ellipsis; }
+.cal .cal-c.tall { height: 86px; position: relative; justify-content: flex-start; }
 .cal-c.future.has-plan { opacity: 1; }
+.cal-c.future.has-plan .dn { opacity: .45; }
+.ev { position: absolute; left: 4px; right: 4px; height: 17px; border-radius: 4px; background: color-mix(in srgb, var(--c) 22%, transparent); font-style: normal; }
+.ev::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 4px 0 0 4px; background: var(--c); }
+.ev span { position: absolute; z-index: 2; left: 7px; top: 0; line-height: 17px; font: 600 11.5px/17px var(--sans); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.ev.multi { background: var(--c); left: -3px; right: -3px; border-radius: 0; }   /*여러 날: 진한 색 막대를 칸 사이 틈까지 이어서*/
+.ev.multi::before { display: none; }
+.ev.multi.s { left: 4px; border-radius: 4px 0 0 4px; }
+.ev.multi.e { right: 4px; border-radius: 0 4px 4px 0; }
+.ev.multi.s.e { border-radius: 4px; }
+.ev.multi span { color: #fff; left: 6px; }
+.ev-more { position: absolute; right: 6px; top: 5px; font: 700 11px/1 var(--mono); color: var(--muted); }
+.cal-c.l3 .ev:not(.multi) span, .cal-c.l4 .ev:not(.multi) span { color: #fff; }
 .plans { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .plans-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 15px; }
 .plans-h .btn.sm { height: 34px; padding: 0 12px; font-size: 14px; }
 .plans ul { list-style: none; margin: 0; padding: 0; }
 .plans li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .plans li:last-child { border-bottom: 0; }
-.plans li .pl { font-size: 13px; color: var(--muted); width: 44px; }
+.plans li .sw { flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
+.plans li .kd { flex: none; font-style: normal; font-size: 13px; color: var(--muted); width: 30px; }
 .plans li .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .plans li .d { color: var(--muted); font-family: var(--mono); font-size: 13px; white-space: nowrap; }
 .plans li.past { opacity: .5; }
 .plans-empty { color: var(--muted); font-size: 14px; padding: 6px 0; }
-@media (max-width: 640px) { .cal-c .pl:not(.more) { font-size: 10px; } }
-
-/*여러 날 일정: 칸 아래 색 줄 (시작·끝 날은 둥글게)*/
-.cal-c { position: relative; }
-.span-bar { position: absolute; left: -3px; right: -3px; height: 3px; background: #34D399; }  /*칸 사이 틈까지 이어 그림*/
-.span-bar.exam { background: #F87171; }
-.span-bar.task { background: #FBBF24; }
-.span-bar.s { left: 7px; border-radius: 2px 0 0 2px; }
-.span-bar.e { right: 7px; border-radius: 0 2px 2px 0; }
-.span-bar.s.e { border-radius: 2px; }
+@media (max-width: 640px) { .cal .cal-c.tall { height: 78px; padding: 4px; } .ev span { font-size: 10px; left: 5px; } .ev { left: 2px; right: 2px; } }
+.cal-c { flex-direction: column; position: relative; }
 
 /*내 기록 › 내 캠퍼스 칸: 그림 아래 요약과 최근 완공 건물*/
 .more-link { font-size: 14px; color: var(--ink2); text-decoration: none; }
@@ -247,3 +243,5 @@ button.cal-c:hover { outline: 2px solid var(--line2); outline-offset: 1px; }
 .camp-recent .gb { justify-self: end; font: 700 12px/1 var(--mono); padding: 4px 6px; border-radius: 4px; background: var(--soft); color: var(--ink); }
 .camp-recent .gb.gA { background: #FACC15; color: #0E1116; }
 .camp-recent .gb.gF { background: #F87171; color: #fff; }
+.ev.multi.ws:not(.s) { left: 0; }   /*월요일·일요일 칸에서는 달력 밖으로 나가지 않게*/
+.ev.multi.we:not(.e) { right: 0; }
