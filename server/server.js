@@ -174,7 +174,7 @@ function checkOvertakes(date) {
     const before = prev[s.name];
     if (before && s.rank < before && realSchools.has(s.name)) {
       const beaten = r[s.rank]; // 바로 아래로 밀린 학교
-      pushEvent(date, s.name, `${beaten ? beaten.name + ' 벽을 부수고 ' : ''}${s.rank}위로 올라섰어요`);
+      pushEvent(date, s.name, `${beaten ? beaten.name + '을(를) 제치고 ' : ''}${s.rank}위로 올라섰어요`);
     }
   }
   db.ranks = { [date]: Object.fromEntries(r.map((s) => [s.name, s.rank])) };
@@ -611,6 +611,12 @@ function serveFile(res, file) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  //보안 헤더: 다른 사이트가 이 사이트를 틀(iframe)에 넣어 속이는 것 막기, 파일 종류 추측 막기
+  res.setHeader('x-frame-options', 'DENY');
+  res.setHeader('content-security-policy', "frame-ancestors 'none'");
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('referrer-policy', 'same-origin');
+  if (TRUST_PROXY) res.setHeader('strict-transport-security', 'max-age=15552000'); //배포(HTTPS)에서만
   if (req.method === 'OPTIONS') return sendJSON(res, 204, {});
   let admin = false;
   if (url.pathname.startsWith('/api/admin')) {
