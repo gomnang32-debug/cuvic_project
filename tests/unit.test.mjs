@@ -43,8 +43,8 @@ test('FR2 판별 순서: 내 목록 → 정정 기록 → 기본 규칙', () => 
   assert.equal(classify('https://www.acmicpc.net/', '백준', fixed).kind, 'distract');
 });
 
-test('FR2 판별: BUILD 사이트 자체는 공부도 딴짓도 아님', () => {
-  assert.equal(classify('http://localhost:8787/#battle', 'BUILD 대학교', st()).kind, 'neutral');
+test('FR2 판별: BUILD 사이트(타이머 화면)를 보고 있는 동안은 공부로 잼 (연결 안 했을 때 사이트 타이머와 같게)', () => {
+  assert.equal(classify('http://localhost:8787/#study', 'BUILD 대학교', st()).kind, 'study');
 });
 
 test('FR2 판별: API 키가 있으면 애매한 탭은 AI 판별 대기', () => {

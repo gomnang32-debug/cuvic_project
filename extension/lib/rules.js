@@ -91,8 +91,8 @@ export function classify(url, title, st) {
   const key = tabKey(domain, title);
   const base = { domain, label, key };
 
-  // BUILD 사이트 자체(대시보드·대항전)는 공부도 딴짓도 아님
-  if (domain === domainOf(st.settings.serverUrl || '')) return { ...base, label: 'BUILD 사이트', kind: 'neutral', source: 'BUILD 사이트' };
+  // BUILD 사이트(공부 타이머 화면)를 보고 있는 동안은 공부로 잼. 연결 안 했을 때 사이트 타이머와 똑같이 동작하게
+  if (domain === domainOf(st.settings.serverUrl || '')) return { ...base, label: 'BUILD 타이머', kind: 'study', source: 'BUILD 타이머' };
 
   if (inList(domain, st.lists.study)) return { ...base, kind: 'study', source: '내 목록' };
   if (inList(domain, st.lists.distract)) return { ...base, kind: 'distract', source: '내 목록' };

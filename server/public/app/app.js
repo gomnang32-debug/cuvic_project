@@ -722,8 +722,7 @@ function updateStudy(force) {
   const sig = [st, linked, timer.running, ext.status?.tab?.title, LG?.fetchedAt, account?.schoolStatus].join('|');
   if (!force && sig === lastSig) return;
   lastSig = sig;
-  let [label, color, bg] = BANDS[st] || BANDS.neutral;
-  if (linked && st === 'neutral' && ext.status.tab?.source === 'BUILD 사이트') [label, color, bg] = ['공부 모드 켜짐 · 공부할 탭으로 가면 재기 시작해요', 'var(--blue)', 'var(--card)'];
+  const [label, color, bg] = BANDS[st] || BANDS.neutral;
   $('#tcard').style.background = bg;
   $('#chip').innerHTML = `<span class="dot ${st === 'study' ? 'live' : ''}" style="background:${color};color:${color}"></span><span style="color:${color}">${label}</span>`;
   const on = st !== 'off';
@@ -798,8 +797,7 @@ function updateMini(force) {
   const sig = [st, linked, tab?.title, !!account].join('|');
   if (!force && sig === miniSig) return;
   miniSig = sig;
-  let [label, color, bg] = BANDS[st] || BANDS.neutral;
-  if (linked && st === 'neutral' && tab?.source === 'BUILD 사이트') [label, color, bg] = ['공부 모드 켜짐 · 공부할 탭으로 가면 재기 시작해요', 'var(--blue)', 'var(--card)'];
+  const [label, color, bg] = BANDS[st] || BANDS.neutral;
   $('#mini').style.background = bg;
   $('#mChip').innerHTML = `<span class="dot ${st === 'study' ? 'live' : ''}" style="background:${color};color:${color}"></span><span style="color:${color}">${label}</span>`;
   const on = st !== 'off';
