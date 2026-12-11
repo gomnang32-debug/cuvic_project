@@ -79,7 +79,7 @@ export function createDash(opts) {
       const lv = sec < 60 ? 0 : sec < goal * 0.25 ? 1 : sec < goal * 0.5 ? 2 : sec < goal ? 3 : 4;
       const ps = byDate[k] || [];
       const tip = `${m}월 ${d}일 · ${sec >= 60 ? dur(sec) : '공부 안 함'}${ps.map((p) => ' · ' + p.title).join('')}`;
-      cells.push(`<${plans ? `button type="button" data-cal="${k}"` : 'span'} class="cal-c l${lv}${k === todayK ? ' today' : ''}${k > todayK ? ' future' : ''}${ps.length ? ' has-plan' : ''}" title="${esc(tip)}"><span>${d}</span>${ps.slice(0, 1).map((p) => `<i class="pl ${p.kind}">${esc(p.title)}</i>`).join('')}${ps.length > 1 ? `<i class="pl more">+${ps.length - 1}</i>` : ''}</${plans ? 'button' : 'span'}>`);
+      cells.push(`<${plans ? `button type="button" data-cal="${k}"` : 'span'} class="cal-c l${lv}${k === todayK ? ' today' : ''}${k > todayK ? ' future' : ''}${ps.length ? ' has-plan' : ''}" title="${esc(tip)}"><span>${d}</span>${ps.slice(0, 1).map((p) => `<i class="pl ${p.kind}"><span>${esc(p.title)}</span>${ps.length > 1 ? `<b class="more">+${ps.length - 1}</b>` : ''}</i>`).join('')}</${plans ? 'button' : 'span'}>`);
     }
     const firstKey = Object.keys(ST.days).sort()[0];
     const minM = firstKey ? (Number(firstKey.slice(0, 4)) - t.y) * 12 + (Number(firstKey.slice(5, 7)) - t.m) : 0;
@@ -203,7 +203,7 @@ export function createDash(opts) {
         <div class="meter"><div class="t"><span>집중도 점수</span><span class="mono">${w.focusScore} / 20</span></div><div class="b"><i style="width:${(w.focusScore / 20) * 100}%"></i></div></div>
       </div>
       <div class="panel col">
-        <div class="lbl">통산 GPA</div>
+        <div class="lbl">누적 평점</div>
         <div style="display:flex;align-items:baseline;gap:8px"><span class="kpi">${g == null ? '–' : g.toFixed(2)}</span><span class="sub" style="font-size:15px">/ 4.5</span></div>
         <div style="font-size:15px;color:var(--ink2)">${weeks.length ? `확정된 ${weeks.length}주 평균 · 공부 0분인 주는 빼요` : ''}</div>
         <div class="chips" style="margin-top:20px">${weeks.slice(-8).map((x) => `<span class="chip" title="${md(x.start)} 주 · ${x.hours.toFixed(1)}시간" style="background:${x.grade[0] === 'A' ? 'var(--inv)' : 'var(--soft)'};color:${x.grade[0] === 'A' ? 'var(--yellow)' : 'var(--ink)'};border:1px solid ${x.grade[0] === 'A' ? 'var(--inv-line)' : 'transparent'}">${x.grade}</span>`).join('')}</div>
@@ -274,7 +274,7 @@ export function createDash(opts) {
     const maxScore = Math.max(1, ...lg.map((s) => (rankBy === 'score' ? s.live : s.liveAvg)));
     const row = (s) => {
       const v = rankBy === 'score' ? s.live : s.liveAvg;
-      return `<div class="rk ${s.me ? 'me' : ''}" data-row="${esc(s.name)}"><span class="n ${s.rank <= 3 ? 'top' : ''}">${s.rank}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}${s.demo === false ? '<i class="realtag">실사용자</i>' : ''}</span><span class="st">${s.studying ? `<span class="dot live"></span>${fmtNum(s.studying)}명` : '<span style="color:var(--faint)">–</span>'}</span><span class="bw"><i style="width:${(v / maxScore) * 100}%"></i></span><span class="v" data-live="${esc(s.name)}" data-by="${rankBy}">${fmtNum(v)}점</span></div>`;
+      return `<div class="rk ${s.me ? 'me' : ''}" data-row="${esc(s.name)}"><span class="n ${s.rank <= 3 ? 'top' : ''}">${s.rank}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}</span><span class="st">${s.studying ? `<span class="dot live"></span>${fmtNum(s.studying)}명` : '<span style="color:var(--faint)">–</span>'}</span><span class="bw"><i style="width:${(v / maxScore) * 100}%"></i></span><span class="v" data-live="${esc(s.name)}" data-by="${rankBy}">${fmtNum(v)}점</span></div>`;
     };
     const boardRows = shown.map(row).join('') + (meRow && meRow.rank > 15 ? `<div class="sep">• • •</div>${row(meRow)}` : '');
     const users = LG?.users || [];
