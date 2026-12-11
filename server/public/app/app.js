@@ -16,7 +16,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
-const K = { account: 'build-account', settings: 'build-web-settings', days: 'build-web-days', timer: 'build-timer' };
+const K = { account: 'build-account', settings: 'build-web-settings', days: 'build-web-days', timer: 'build-timer', todos: 'build-todos' };
 const COMBO = 1500;
 const AWAY_COUNT = 30; // 30초 넘게 비우면 이탈 1회
 const GOAL_HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12];                    //하루 목표 고르기 (공부하기·설정 화면 같은 목록)
@@ -349,12 +349,14 @@ function viewStudy() {
       <div class="how" id="how"></div>
     </div>
     <div class="side-col">
+      <div class="panel todo" id="todo"></div>
       <a class="panel mini-rank" href="#battle" style="text-decoration:none;color:inherit" id="rankCard"></a>
       <a class="panel" href="#me" style="text-decoration:none;color:inherit" id="gradeCard"></a>
       <div class="panel ext-card" id="extCard"></div>
     </div>
   </div>`;
   $('#go').onclick = () => (stateNow() === 'off' ? start() : stop());
+  renderTodos();
   $('#goalSel').onchange = (e) => { settings.goalMin = +e.target.value; saveSettings(); updateStudy(true); };
   $('#resetT').onclick = () => {
     //누적 기록(오늘 합계·학점·학교 점수)은 그대로, 큰 시계만 지금부터 다시
@@ -364,6 +366,47 @@ function viewStudy() {
     updateStudy(true);
   };
   updateStudy(true);
+}
+
+//오늘 할 일 체크리스트 (이 브라우저에 저장, 어제 끝낸 일은 다음 날 자동으로 정리)
+let todos = LS.get(K.todos, []).filter((t) => !t.done || t.doneDate === dateKey());
+const saveTodos = () => LS.set(K.todos, todos);
+function renderTodos() {
+  const box = $('#todo');
+  if (!box) return;
+  todos = todos.filter((t) => !t.done || t.doneDate === dateKey());     //날짜가 바뀌면 끝낸 일은 정리
+  const done = todos.filter((t) => t.done).length;
+  box.innerHTML = `
+    <div class="ph"><h2>오늘 할 일</h2><span class="sub">${todos.length ? `${done}/${todos.length}` : ''}</span></div>
+    <form class="todo-add" id="todoForm"><input class="input" id="todoIn" maxlength="60" placeholder="할 일을 적고 Enter" aria-label="할 일 추가" autocomplete="off"><button class="btn line" type="submit">추가</button></form>
+    <ul class="todo-list">${todos.map((t) => `<li class="${t.done ? 'done' : ''}">
+      <label><input type="checkbox" data-id="${t.id}" ${t.done ? 'checked' : ''}><span>${esc(t.text)}</span></label>
+      <button type="button" class="todo-del" data-del="${t.id}" aria-label="${esc(t.text)} 지우기">×</button></li>`).join('')}</ul>
+    ${todos.length ? '' : '<div class="todo-empty">오늘 공부할 것을 적어 두고 하나씩 지워 보세요.</div>'}`;
+  $('#todoForm').onsubmit = (e) => {
+    e.preventDefault();
+    const text = $('#todoIn').value.trim();
+    if (!text) return;
+    if (todos.length >= 30) return toast('할 일은 30개까지 적을 수 있어요');
+    todos.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, done: false });
+    saveTodos();
+    renderTodos();
+    $('#todoIn').focus();
+  };
+  $$('#todo input[type=checkbox]').forEach((c) => (c.onchange = () => {
+    const t = todos.find((x) => x.id === c.dataset.id);
+    if (!t) return;
+    t.done = c.checked;
+    t.doneDate = c.checked ? dateKey() : undefined;
+    saveTodos();
+    renderTodos();
+    if (c.checked && todos.every((x) => x.done)) toast('오늘 할 일을 다 끝냈어요!');
+  }));
+  $$('#todo [data-del]').forEach((b) => (b.onclick = () => {
+    todos = todos.filter((x) => x.id !== b.dataset.del);
+    saveTodos();
+    renderTodos();
+  }));
 }
 
 /** 화면에 보이는 오늘 공부 시간 (확장 프로그램 모드면 마지막 상태 이후 흐른 시간까지) */

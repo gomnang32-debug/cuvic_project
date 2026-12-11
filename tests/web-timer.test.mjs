@@ -310,3 +310,24 @@ test('자리 확인 간격: 예전 기본값(25분)으로 저장된 브라우저
   assert.equal(await page.textContent('#go'), '공부 멈추기');
   await page.close();
 });
+
+test('공부하기: 오늘 할 일 추가·체크·지우기, 새로고침해도 남고, 끝낸 일은 다음 날 정리', async () => {
+  const page = await browser.newPage();
+  await page.goto(srv.url + '/#study');
+  await page.waitForSelector('#todoIn');
+  for (const t of ['자료구조 과제', '확통 3장 복습']) { await page.fill('#todoIn', t); await page.press('#todoIn', 'Enter'); }
+  assert.equal(await page.locator('.todo-list li').count(), 2);
+  await page.check('.todo-list li:first-child input[type=checkbox]');
+  assert.match(await page.textContent('#todo .ph'), /1\/2/);
+  await page.reload();
+  await page.waitForSelector('.todo-list li');
+  assert.equal(await page.locator('.todo-list li.done').count(), 1, '새로고침하면 체크가 사라짐');
+  await page.click('.todo-list li:last-child .todo-del');
+  assert.equal(await page.locator('.todo-list li').count(), 1);
+  //어제 끝낸 일은 정리, 못 끝낸 일은 남음
+  await page.evaluate(() => localStorage.setItem('build-todos', JSON.stringify([{ id: 'a', text: '어제 끝냄', done: true, doneDate: '2000-01-01' }, { id: 'b', text: '아직 남음', done: false }])));
+  await page.reload();
+  await page.waitForSelector('.todo-list li');
+  assert.deepEqual(await page.locator('.todo-list li span').allTextContents(), ['아직 남음']);
+  await page.close();
+});
