@@ -331,3 +331,46 @@ test('공부하기: 오늘 할 일 추가·체크·지우기, 새로고침해도
   assert.deepEqual(await page.locator('.todo-list li span').allTextContents(), ['아직 남음']);
   await page.close();
 });
+
+test('과목별 타이머: 과목을 고르고 공부하면 그 과목에 쌓이고, 내 기록에 과목별·달력으로 보임 · 가입하면 서버에도 저장', async () => {
+  const page = await openAndJoin();
+  await page.click('#subjEdit');
+  for (const n of ['자료구조', '확통']) { await page.fill('#sbIn', n); await page.press('#sbIn', 'Enter'); }
+  await page.click('#sbDone');
+  await page.click('[data-subj="자료구조"]');
+  await page.clock.runFor(70_000);
+  await page.click('[data-subj="확통"]');
+  await page.clock.runFor(130_000);
+  const log = await page.evaluate(() => JSON.parse(localStorage.getItem('build-subjects')).log);
+  const t = Object.values(log)[0];
+  assert.ok(t['자료구조'] >= 60 && t['자료구조'] < 80, `자료구조 ${t['자료구조']}`);
+  assert.ok(t['확통'] >= 120, `확통 ${t['확통']}`);
+  assert.match(await page.textContent('[data-subj="확통"]'), /2분/);
+  await page.evaluate(() => (location.hash = '#me'));
+  await page.waitForSelector('.subj-bars .sb');
+  assert.deepEqual(await page.locator('.subj-bars .nm').allTextContents(), ['확통', '자료구조']);
+  assert.ok(await page.locator('.cal .cal-c.today').count() === 1, '달력에 오늘 칸이 없음');
+  //1분마다 서버로 보냄
+  await page.clock.runFor(61_000);
+  const acc = await page.evaluate(() => JSON.parse(localStorage.getItem('build-account')));
+  const me = await (await fetch(srv.url + '/api/me', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userId: acc.userId, token: acc.token }) })).json();
+  const day = Object.values(me.days).find((d) => d.subj);
+  assert.ok(day && '확통' in day.subj, '과목 기록이 서버에 저장되지 않음');  //테스트는 시계를 빨리 돌려서 서버가 인정한 시간이 짧음
+  await page.close();
+});
+
+test('D-day: 공부하기 화면에서 시험 날짜를 넣으면 D-N으로 보임', async () => {
+  const page = await browser.newPage();
+  await page.goto(srv.url + '/#study');
+  await page.click('#ddays [data-dd]');
+  const d = new Date(Date.now() + 9 * 3600e3 + 5 * 86400e3).toISOString().slice(0, 10);
+  await page.fill('#ddName', '기말고사');
+  await page.fill('#ddDate', d);
+  await page.click('#ddForm button[type=submit]');
+  await page.click('#ddDone');
+  assert.match(await page.textContent('#ddays'), /기말고사\s*D-5/);
+  await page.reload();
+  await page.waitForSelector('#ddays .dday');
+  assert.match(await page.textContent('#ddays'), /기말고사\s*D-5/);
+  await page.close();
+});

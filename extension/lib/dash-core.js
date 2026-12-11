@@ -21,6 +21,7 @@ export function createDash(opts) {
   let LGday = null, LGmonth = null;                                     //하루 리그 · 한 달 리그
   let period = opts.period === 'month' ? 'month' : 'day';               //대항전 화면에서 보는 리그
   let rankBy = 'score';
+  let monthOff = 0;                                                        //내 기록 잔디 달력: 0 = 이번 달
   let weekOff = 0;                                                         //내 기록 요일별 그래프: 0 = 이번 주, -1 = 지난주 …
   let prevRival = null;
   let prevMyRank = null;
@@ -48,6 +49,52 @@ export function createDash(opts) {
   }
 
   // ---------- 캠퍼스 SVG (첨부 디자인의 아이소메트릭 블록) ----------
+  //공부 잔디 달력: 하루 공부 시간이 하루 목표에 가까울수록 진하게
+  function calendarPanel(now) {
+    const t = ymd(now);
+    const first = new Date(Date.UTC(t.y, t.m - 1 + monthOff, 1));
+    const y = first.getUTCFullYear(), m = first.getUTCMonth() + 1;
+    const nDays = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const lead = (first.getUTCDay() + 6) % 7;                               //월요일 시작
+    const goal = ST.settings.goalMin * 60;
+    const todayK = dateKey(now);
+    let total = 0, studied = 0;
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<span class="cal-c empty" aria-hidden="true"></span>');
+    for (let d = 1; d <= nDays; d++) {
+      const k = `${y}-${pad(m)}-${pad(d)}`;
+      const sec = ST.days[k]?.focusSec || 0;
+      total += sec; if (sec >= 60) studied++;
+      const lv = sec < 60 ? 0 : sec < goal * 0.25 ? 1 : sec < goal * 0.5 ? 2 : sec < goal ? 3 : 4;
+      cells.push(`<span class="cal-c l${lv}${k === todayK ? ' today' : ''}${k > todayK ? ' future' : ''}" title="${m}월 ${d}일 · ${sec >= 60 ? dur(sec) : '공부 안 함'}">${d}</span>`);
+    }
+    const firstKey = Object.keys(ST.days).sort()[0];
+    const minM = firstKey ? (Number(firstKey.slice(0, 4)) - t.y) * 12 + (Number(firstKey.slice(5, 7)) - t.m) : 0;
+    return `<div class="panel">
+      <div class="ph"><h2>공부 달력</h2>
+        <div class="wknav"><button data-mo="-1" aria-label="이전 달" ${monthOff <= Math.min(0, minM) ? 'disabled' : ''}>‹</button><span>${y}년 ${m}월 · ${studied}일 · ${(total / 3600).toFixed(1)}시간</span><button data-mo="1" aria-label="다음 달" ${monthOff >= 0 ? 'disabled' : ''}>›</button></div></div>
+      <div class="cal-h">${DOW.map((d) => `<span>${d}</span>`).join('')}</div>
+      <div class="cal">${cells.join('')}</div>
+      <div class="cal-legend"><span>적음</span>${[0, 1, 2, 3, 4].map((l) => `<i class="cal-c l${l}"></i>`).join('')}<span>많음 (하루 목표 ${dur(goal)})</span></div>
+    </div>`;
+  }
+
+  //과목별 공부 시간 (요일별 그래프에서 고른 주)
+  function subjectPanel(gStart, gLabel) {
+    const tot = {};
+    for (let i = 0; i < 7; i++) {
+      const s = ST.days[dateKey(addDays(gStart, i))]?.subj || {};
+      for (const [k, v] of Object.entries(s)) tot[k] = (tot[k] || 0) + v;
+    }
+    const rows = Object.entries(tot).filter(([, v]) => v >= 60).sort((a, b) => b[1] - a[1]);
+    const max = Math.max(1, ...rows.map(([, v]) => v));
+    return `<div class="panel">
+      <div class="ph"><h2>과목별 공부 시간</h2><span class="sub">${gLabel}</span></div>
+      ${rows.length ? `<div class="subj-bars">${rows.map(([k, v]) => `<div class="sb"><span class="nm">${esc(k)}</span><div class="b"><i style="width:${(v / max) * 100}%"></i></div><span class="mono">${dur(v)}</span></div>`).join('')}</div>`
+        : '<div class="empty">공부하기 화면에서 과목을 고르고 공부하면 여기에 과목별 시간이 쌓여요.</div>'}
+    </div>`;
+  }
+
   //캠퍼스 픽셀 아트: 확정된 주마다 부지 하나에 건물 한 동 (그림은 tools/campus/export.py 로 만듦)
   const LOTS = [[2, 1], [1, 1], [3, 1], [1, 0], [2, 0], [3, 0], [2, 2], [0, 0], [0, 1], [4, 0], [1, 2], [3, 2], [0, 2], [4, 1], [1, 3], [3, 3], [0, 3], [4, 2], [2, 3], [4, 3]];  //들어서는 순서 (가운데부터)
   const BUILDINGS = ['본관', '중앙도서관', '공학관', '자연과학관', '인문관', '경영관', '학생회관', '기숙사', '국제기숙사', '체육관', '대강당', '미술관', '음악관', '천문대', '학생식당', '카페', '분수 광장', '연구동', '정문', '운동장'];
@@ -160,8 +207,11 @@ export function createDash(opts) {
       <div class="panel">
         <div class="ph"><h2>내 캠퍼스</h2></div>
         <div class="campus">${campusArt(weeks, w)}</div>
-        
       </div>
+    </div>
+    <div class="grid2">
+      ${calendarPanel(now)}
+      ${subjectPanel(gStart, gLabel)}
     </div>
     </div>`;
   }
@@ -359,6 +409,7 @@ export function createDash(opts) {
     opts.root.innerHTML = html;
     $$('.seg button', opts.root).forEach((b) => (b.onclick = () => { rankBy = b.dataset.by; render(); }));
     $$('[data-wk]', opts.root).forEach((b) => (b.onclick = () => { weekOff += Number(b.dataset.wk); render(); }));
+    $$('[data-mo]', opts.root).forEach((b) => (b.onclick = () => { monthOff += Number(b.dataset.mo); render(); }));
     $$('.pswitch button', opts.root).forEach((b) => (b.onclick = () => {
       if (b.dataset.period === period) return;
       period = b.dataset.period;

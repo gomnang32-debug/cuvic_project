@@ -16,7 +16,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
-const K = { account: 'build-account', settings: 'build-web-settings', days: 'build-web-days', timer: 'build-timer', todos: 'build-todos' };
+const K = { account: 'build-account', settings: 'build-web-settings', days: 'build-web-days', timer: 'build-timer', todos: 'build-todos', subj: 'build-subjects' };
 const COMBO = 1500;
 const AWAY_COUNT = 30; // 30초 넘게 비우면 이탈 1회
 const GOAL_HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12];                    //하루 목표 고르기 (공부하기·설정 화면 같은 목록)
@@ -55,7 +55,21 @@ function modal(html) {
 }
 function saveAccount(a) { account = a; a ? LS.set(K.account, a) : LS.del(K.account); postExt('hello', { account }); }
 function saveSettings() { LS.set(K.settings, settings); }
-const saveDays = () => LS.set(K.days, localDays);
+const saveDays = () => { LS.set(K.days, localDays); LS.set(K.subj, subj); };
+
+//과목별 공부 시간: 고른 과목에 공부 시간을 더함 (log: 날짜 → 과목 → 초)
+let subj = { list: [], current: '', log: {}, ...LS.get(K.subj, {}) };
+function addSubj(date, sec) {
+  if (!subj.current || !(sec > 0)) return;
+  const d = (subj.log[date] ||= {});
+  d[subj.current] = (d[subj.current] || 0) + sec;
+}
+function takeSubj(date, sec) {                                             //자리 비움으로 뺀 시간은 과목에서도 뺌
+  const d = subj.log[date];
+  if (!d || !subj.current || !d[subj.current]) return;
+  d[subj.current] = Math.max(0, d[subj.current] - sec);
+}
+let extSeen = { date: '', sec: 0 };                                       //확장 프로그램 모드: 지난번 본 오늘 공부 시간
 const saveTimer = () => LS.set(K.timer, { running: timer.running, comboSec: timer.comboSec, base: timer.base });
 
 // ---------- 확장 프로그램 연결 ----------
@@ -67,6 +81,13 @@ window.addEventListener('message', (e) => {
   if (m.type === 'status') {
     const was = extLinked();
     ext = { present: true, status: m.data, at: Date.now() };
+    //확장 프로그램이 잰 만큼을 지금 고른 과목에 더함
+    const t = m.data?.today, k = dateKey();
+    if (t && extLinked()) {
+      const dlt = (t.focusSec || 0) - extSeen.sec;
+      if (extSeen.date === k && dlt > 0 && dlt < 600) addSubj(k, dlt);
+      extSeen = { date: k, sec: t.focusSec || 0 };
+    }
     // 확장 프로그램이 재기 시작하면 웹 타이머는 내려놓음 (두 곳에서 같이 재지 않게)
     if (extLinked() && timer.running) {
       timer.running = false; timer.awaySince = null; saveTimer();
@@ -117,6 +138,7 @@ function credit(dt, now) {
   const h = hourOf(now);
   d.focusSec += dt;
   d.hours[h] += dt;
+  addSubj(dateKey(now), dt);
   // 자리 확인에 답이 없을 때 마지막 입력 이후 더한 시간을 되돌리려고 최근 기록을 남김
   timer.recent.push([now, dt, h, dateKey(now)]);
   timer.comboSec += dt;
@@ -187,7 +209,7 @@ function undoSinceLastInput() {
   let back = 0;
   for (const [t, sec, h, k] of timer.recent) {
     const part = Math.min(sec, Math.max(0, (t - timer.lastInput) / 1000));
-    if (part > 0 && localDays[k]) back += deduct(localDays[k], part, h);
+    if (part > 0 && localDays[k]) { const got = deduct(localDays[k], part, h); takeSubj(k, got); back += got; }
   }
   timer.recent = [];
   timer.comboSec = 0;
@@ -243,6 +265,15 @@ function hbBody(studying) {
   const d = today();
   return { userId: account.userId, token: account.token, date: dateKey(), focusSec: Math.floor(d.focusSec), awaySec: Math.floor(d.awaySec || 0), combos: d.combos, distractions: d.distractions, hours: d.hours.map(Math.round), dhours: d.dhours, studying, via: 'web' };
 }
+let subjSent = '';
+async function sendSubj() {
+  if (!account) return;
+  const date = dateKey(), body = subj.log[date];
+  if (!body) return;
+  const sig = date + JSON.stringify(body);
+  if (sig === subjSent) return;
+  try { await api('/api/subjects', { userId: account.userId, token: account.token, date, subj: Object.fromEntries(Object.entries(body).map(([k, v]) => [k, Math.floor(v)])) }); subjSent = sig; } catch {}
+}
 async function sendBeat(studying) {
   if (!account) return;
   try { await api('/api/heartbeat', hbBody(studying)); } catch (e) { if (e.status === 401) logout(true); }
@@ -256,6 +287,9 @@ async function loadMe() {
   try {
     const r = await api('/api/me', { userId: account.userId, token: account.token });
     serverDays = r.days || {};
+    //다른 컴퓨터에서 쌓은 과목 기록 받아오기 (이 브라우저 기록이 더 적은 날만)
+    const sum = (o) => Object.values(o || {}).reduce((a, v) => a + v, 0);
+    for (const [date, d] of Object.entries(serverDays)) if (d.subj && sum(d.subj) > sum(subj.log[date])) subj.log[date] = { ...d.subj };
     const p = r.profile;
     if (p.school !== account.school || p.schoolStatus !== account.schoolStatus || p.dept !== account.dept || p.nickname !== account.nickname || p.ranking !== account.ranking || p.hasPassword !== account.hasPassword) {
       saveAccount({ ...account, ...p });
@@ -303,9 +337,15 @@ function header() {
   if (view !== 'join') document.title = ({ study: '공부하기', settings: '설정', ...VIEW_TITLES })[view] + ' · BUILD 대학교';
 }
 const GUEST = { guest: true, nickname: '게스트', school: '', dept: '' };   //가입 전 프로필 자리
+/** 날짜별 기록에 과목별 시간을 붙임 (내 기록 화면의 과목별 그래프용) */
+function withSubj(days) {
+  const out = {};
+  for (const [k, d] of Object.entries(days)) out[k] = subj.log[k] ? { ...d, subj: subj.log[k] } : d;
+  return out;
+}
 function dashData() {
   return {
-    ST: { profile: account || GUEST, settings: { goalMin: settings.goalMin, semesterStart: settings.semesterStart, ranking: account ? account.ranking !== false : false }, days: allDays() },
+    ST: { profile: account || GUEST, settings: { goalMin: settings.goalMin, semesterStart: settings.semesterStart, ranking: account ? account.ranking !== false : false }, days: withSubj(allDays()) },
     S: { state: stateNow(), comboSec: comboNow() },
     LG,
     LGM,
@@ -335,10 +375,11 @@ const BANDS = {
 function viewStudy() {
   const now = ymd(); // 한국 날짜
   $('#view').innerHTML = `
-  <div class="h1row"><div><div class="sub">${now.m}월 ${now.d}일 · ${account ? esc(account.school) : '게스트'}</div><div class="h1">오늘의 공부</div></div><div class="sub" id="modeNote"></div></div>
+  <div class="h1row"><div><div class="sub">${now.m}월 ${now.d}일 · ${account ? esc(account.school) : '게스트'}</div><div class="h1">오늘의 공부</div></div><div class="h1-side"><div class="ddays" id="ddays"></div><div class="sub" id="modeNote"></div></div></div>
   <div class="study">
     <div class="card timer-card" id="tcard">
       <div class="chip-state" id="chip"></div>
+      <div class="subj-row" id="subjRow" role="group" aria-label="과목"></div>
       <div class="lbl" id="bigLbl">오늘 공부 시간</div>
       <div class="big-timer" id="bigT">00:00<small>:00</small></div>
       <div class="sub" id="dayTotal" style="margin:-4px 0 14px;font-size:15px"></div>
@@ -357,6 +398,8 @@ function viewStudy() {
   </div>`;
   $('#go').onclick = () => (stateNow() === 'off' ? start() : stop());
   renderTodos();
+  renderSubjects();
+  renderDdays();
   $('#goalSel').onchange = (e) => { settings.goalMin = +e.target.value; saveSettings(); updateStudy(true); };
   $('#resetT').onclick = () => {
     //누적 기록(오늘 합계·학점·학교 점수)은 그대로, 큰 시계만 지금부터 다시
@@ -366,6 +409,86 @@ function viewStudy() {
     updateStudy(true);
   };
   updateStudy(true);
+}
+
+//과목 고르기: 공부하는 동안 고른 과목에 시간이 쌓임
+function renderSubjects() {
+  const row = $('#subjRow');
+  if (!row) return;
+  const todayLog = subj.log[dateKey()] || {};
+  row.innerHTML = [['', '과목 없음'], ...subj.list.map((n) => [n, n])].map(([v, label]) =>
+    `<button type="button" class="subj-chip" data-subj="${esc(v)}" aria-pressed="${subj.current === v}">${esc(label)}${v && todayLog[v] >= 60 ? ` <small data-st="${esc(v)}">${dur(todayLog[v])}</small>` : v ? ` <small data-st="${esc(v)}"></small>` : ''}</button>`).join('')
+    + '<button type="button" class="subj-chip add" id="subjEdit">+ 과목</button>';
+  $$('#subjRow [data-subj]').forEach((b) => (b.onclick = () => { subj.current = b.dataset.subj; saveDays(); renderSubjects(); }));
+  $('#subjEdit').onclick = editSubjects;
+}
+function updateSubjTimes() {
+  const todayLog = subj.log[dateKey()] || {};
+  $$('#subjRow [data-st]').forEach((el) => { const v = todayLog[el.dataset.st] || 0; el.textContent = v >= 60 ? dur(v) : ''; });
+}
+function editSubjects() {
+  const draw = () => `<h2>과목</h2>
+    <form class="todo-add" id="sbForm"><input class="input" id="sbIn" maxlength="20" placeholder="예: 자료구조" aria-label="과목 이름" autocomplete="off"><button class="btn line" type="submit">추가</button></form>
+    <ul class="todo-list">${subj.list.map((n) => `<li><span style="flex:1;padding:10px 0;font-size:16px">${esc(n)}</span><button type="button" class="todo-del" data-sdel="${esc(n)}" aria-label="${esc(n)} 지우기">×</button></li>`).join('')}</ul>
+    ${subj.list.length ? '' : '<p style="color:var(--ink2)">공부할 과목을 넣어 두면 공부하기 화면에서 골라서 잴 수 있어요. 지금까지 쌓인 과목 기록은 지워지지 않아요.</p>'}
+    <button class="btn go" id="sbDone" style="margin-top:12px">다 했어요</button>`;
+  const m = modal(draw());
+  const bind = () => {
+    $('#sbForm', m).onsubmit = (e) => {
+      e.preventDefault();
+      const n = $('#sbIn', m).value.replace(/[<>]/g, '').trim();
+      if (!n || subj.list.includes(n)) return;
+      if (subj.list.length >= 8) return toast('과목은 8개까지 넣을 수 있어요');
+      subj.list.push(n); saveDays(); m.querySelector('.card').innerHTML = draw(); bind(); $('#sbIn', m).focus();
+    };
+    $$('[data-sdel]', m).forEach((b) => (b.onclick = () => {
+      subj.list = subj.list.filter((x) => x !== b.dataset.sdel);
+      if (subj.current === b.dataset.sdel) subj.current = '';
+      saveDays(); m.querySelector('.card').innerHTML = draw(); bind();
+    }));
+    $('#sbDone', m).onclick = () => { modal(null); renderSubjects(); };
+  };
+  bind();
+  $('#sbIn', m).focus();
+}
+
+//D-day: 시험 날짜까지 남은 날 (가까운 것부터 3개까지, 지난 날짜는 저절로 빠짐)
+const dayNum = (k) => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 86400000;
+function ddays() {
+  const t = dayNum(dateKey());
+  return (settings.dday || []).filter((x) => dayNum(x.date) >= t).sort((a, b) => a.date.localeCompare(b.date));
+}
+function renderDdays() {
+  const box = $('#ddays');
+  if (!box) return;
+  const t = dayNum(dateKey());
+  const list = ddays();
+  box.innerHTML = list.map((x) => { const n = dayNum(x.date) - t; return `<button type="button" class="dday" data-dd>${esc(x.name)} <b>${n === 0 ? 'D-day' : 'D-' + n}</b></button>`; }).join('')
+    + `<button type="button" class="dday add" data-dd>${list.length ? '+' : '+ D-day'}</button>`;
+  $$('#ddays [data-dd]').forEach((b) => (b.onclick = editDdays));
+}
+function editDdays() {
+  const draw = () => `<h2>D-day</h2>
+    <form class="dd-form" id="ddForm"><input class="input" id="ddName" maxlength="12" placeholder="예: 기말고사" aria-label="이름" autocomplete="off"><input class="input" type="date" id="ddDate" aria-label="날짜" min="${dateKey()}"><button class="btn line" type="submit">추가</button></form>
+    <ul class="todo-list">${ddays().map((x) => `<li><span style="flex:1;padding:10px 0;font-size:16px">${esc(x.name)} · ${x.date.slice(5).replace('-', '월 ')}일</span><button type="button" class="todo-del" data-ddel="${x.name}|${x.date}" aria-label="${esc(x.name)} 지우기">×</button></li>`).join('')}</ul>
+    <button class="btn go" id="ddDone" style="margin-top:12px">다 했어요</button>`;
+  const m = modal(draw());
+  const bind = () => {
+    $('#ddForm', m).onsubmit = (e) => {
+      e.preventDefault();
+      const name = $('#ddName', m).value.replace(/[<>]/g, '').trim() || '시험';
+      const date = $('#ddDate', m).value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return toast('날짜를 골라 주세요');
+      settings.dday = [...ddays(), { name, date }].slice(-3);
+      saveSettings(); m.querySelector('.card').innerHTML = draw(); bind();
+    };
+    $$('[data-ddel]', m).forEach((b) => (b.onclick = () => {
+      settings.dday = ddays().filter((x) => `${x.name}|${x.date}` !== b.dataset.ddel);
+      saveSettings(); m.querySelector('.card').innerHTML = draw(); bind();
+    }));
+    $('#ddDone', m).onclick = () => { modal(null); renderDdays(); };
+  };
+  bind();
 }
 
 //오늘 할 일 체크리스트 (이 브라우저에 저장, 어제 끝낸 일은 다음 날 자동으로 정리)
@@ -427,6 +550,7 @@ function updateStudy(force) {
   const t = hms(Math.max(0, d.focusSec + extra - base));
   $('#bigT').innerHTML = `${pad(t.h)}:${pad(t.m)}<small>:${pad(t.s)}</small>`;
   $('#bigLbl').textContent = base ? '이번 공부' : '오늘 공부 시간';
+  updateSubjTimes();
   $('#dayTotal').textContent = base ? `오늘 합계 ${clock(d.focusSec + extra)}` : '';
   const goal = settings.goalMin * 60;
   $('#goalBar').style.width = Math.min(100, ((d.focusSec + extra) / goal) * 100) + '%';
@@ -810,6 +934,7 @@ await boot();
 postExt('hello', { account });
 setInterval(loop, 1000);
 setInterval(() => { saveDays(); saveTimer(); }, 5000);
+setInterval(sendSubj, 60000);
 setInterval(heartbeat, 30000);
 setInterval(async () => {
   await loadLeague();

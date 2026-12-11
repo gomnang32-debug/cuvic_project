@@ -516,20 +516,41 @@ const routes = {
       const x = b.dhours.map((v) => Math.max(0, Math.floor(Number(v) || 0)));
       if (x.reduce((a, v) => a + v, 0) <= distractions) dhours = x;
     }
-    day[b.userId] = { focusSec, awaySec, combos, topCombos, distractions, studying: !!b.studying, lastSeen: now, hours, ...(dhours ? { dhours } : {}), via, src };
+    //과목별 공부 시간 (사이트에서 고른 과목): 과목 12개·이름 20자까지, 합이 그날 공부 시간을 넘으면 받지 않음
+    let subj = prev.subj;
+    if (b.subj && typeof b.subj === 'object' && !Array.isArray(b.subj)) {
+      const ent = Object.entries(b.subj).slice(0, 12).map(([k, v]) => [String(k).slice(0, 20), Math.max(0, Math.floor(Number(v) || 0))]).filter(([k, v]) => k.trim() && v > 0);
+      if (ent.reduce((a, [, v]) => a + v, 0) <= focusSec + 60) subj = Object.fromEntries(ent);
+    }
+    day[b.userId] = { focusSec, awaySec, combos, topCombos, distractions, studying: !!b.studying, lastSeen: now, hours, ...(dhours ? { dhours } : {}), ...(subj ? { subj } : {}), via, src };
     checkOvertakes(date);
     save();
     return { ok: true, score: userScore(focusSec, combos) };
   },
 
   // ----- 내 계정 (사이트 '내 기록'용) -----
+  //과목별 공부 시간 저장 (사이트에서 고른 과목). 그날 기록이 있어야 하고, 합이 그날 공부 시간을 넘으면 그 안으로 줄임
+  'POST /api/subjects': (b) => {
+    const u = auth(b);
+    if (!u) return [401, { error: 'auth' }];
+    const date = String(b.date || '');
+    const d = db.days[date]?.[b.userId];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !d) return [400, { error: 'no_day' }];
+    if (!b.subj || typeof b.subj !== 'object' || Array.isArray(b.subj)) return [400, { error: 'bad' }];
+    let ent = Object.entries(b.subj).slice(0, 12).map(([k, v]) => [clean(k, 20), Math.max(0, Math.floor(Number(v) || 0))]).filter(([k, v]) => k && v > 0);
+    const sum = ent.reduce((a, [, v]) => a + v, 0);
+    if (sum > d.focusSec) ent = ent.map(([k, v]) => [k, Math.floor((v * d.focusSec) / sum)]);  //서버가 인정한 공부 시간을 넘지 않게 줄임
+    d.subj = Object.fromEntries(ent);
+    save();
+    return { ok: true };
+  },
   'POST /api/me': (b) => {
     const u = auth(b);
     if (!u) return [401, { error: 'auth' }];
     const days = {};
     for (const [date, d] of Object.entries(db.days)) {
       const x = d[b.userId];
-      if (x) days[date] = { focusSec: x.focusSec, awaySec: x.awaySec || 0, distractions: x.distractions || 0, combos: x.combos || 0, hours: x.hours || new Array(24).fill(0), dhours: x.dhours, via: x.via };
+      if (x) days[date] = { focusSec: x.focusSec, awaySec: x.awaySec || 0, distractions: x.distractions || 0, combos: x.combos || 0, hours: x.hours || new Array(24).fill(0), dhours: x.dhours, subj: x.subj, via: x.via };
     }
     return { profile: { userId: b.userId, school: u.school, dept: u.dept, nickname: u.nickname, ranking: u.ranking !== false, schoolStatus: schoolStatus(u.school), hasPassword: !!u.pw }, days };
   },

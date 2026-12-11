@@ -329,3 +329,17 @@ test('안정성: 깨진 주소(%가 잘못된 것)를 받아도 서버가 꺼지
   assert.equal(r.status, 404);
   assert.equal((await fetch(srv.url + '/api/health')).status, 200);    //그 뒤에도 계속 응답
 });
+
+test('과목별 기록: 본인만 저장, 그날 공부 시간보다 많으면 그 안으로 줄임, /api/me로 돌려받음', async () => {
+  const u = (await join('충북대', '과목' + Date.now().toString(36).slice(-5))).json;
+  const date = todayKey();
+  await beat(u, { focusSec: 300, via: 'web' });
+  const meDay = async () => (await api(srv.url, '/api/me', { userId: u.userId, token: u.token })).json.days[date];
+  const sec = (await meDay()).focusSec;
+  assert.equal((await api(srv.url, '/api/subjects', { userId: u.userId, token: 'x', date, subj: { 확통: 10 } })).status, 401);
+  assert.equal((await api(srv.url, '/api/subjects', { userId: u.userId, token: u.token, date, subj: { 확통: sec + 999, 영어: sec + 999 } })).status, 200);
+  const sub = (await meDay()).subj;
+  assert.ok(sub['확통'] + sub['영어'] <= sec, '그날 공부 시간보다 많이 저장됨');
+  assert.equal((await api(srv.url, '/api/subjects', { userId: u.userId, token: u.token, date, subj: { '<b>확통</b>': Math.min(sec, 60) } })).status, 200);
+  assert.deepEqual(Object.keys((await meDay()).subj), ['b확통/b']);
+});
