@@ -289,7 +289,7 @@ export function createDash(opts) {
       <div class="panel board">
         <div class="ph"><h2>전체 학교 순위 ${onlineBadge()}</h2><div class="seg"><button data-by="score" class="${rankBy === 'score' ? 'on' : ''}">총점</button><button data-by="avg" class="${rankBy === 'avg' ? 'on' : ''}">1인 평균</button></div></div>
         <div id="board">${boardRows}</div>
-        <div class="foot">${rankBy === 'score' ? '총점은 참여 인원이 많을수록 유리해요. 1인 평균에서는 작은 학교도 1위를 할 수 있어요.' : '1인 평균 = 학교 총점 ÷ 참여 인원.'} 숫자는 공부 중인 인원만큼 실시간으로 올라가요.</div>
+        <div class="foot">${rankBy === 'score' ? '총점은 참여 인원이 많을수록 유리해요. 1인 평균에서는 작은 학교도 1위를 할 수 있어요.' : '1인 평균 = 학교 총점 ÷ 참여 인원.'} 숫자는 공부 중인 인원만큼 실시간으로 올라가요.${LG.seeds ? ' 시연용 데모 사용자가 함께 표시돼요.' : ''}</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
         <div class="panel">

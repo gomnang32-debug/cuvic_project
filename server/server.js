@@ -45,9 +45,10 @@ const STATIC = [
   ['/lib/', path.join(ROOT, 'extension', 'lib')],
   ['/styles/', path.join(ROOT, 'extension', 'styles')],
   ['/icons/', path.join(ROOT, 'extension', 'icons')],
-  ['/assets/', path.join(ROOT, 'extension', 'assets')],                //캠퍼스 픽셀 아트
+  ['/assets/', path.join(ROOT, 'extension', 'assets')],
+  ['/fonts/', path.join(ROOT, 'extension', 'fonts')],                  //글꼴 (직접 제공)                //캠퍼스 픽셀 아트
 ];
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 // ---------- 저장소 ----------
 // SUPABASE_URL + SUPABASE_SECRET_KEY 가 있으면 Supabase, 없으면 DATA_DIR/db.json (server/store.js)
@@ -401,7 +402,7 @@ const routes = {
     if (findByName(nickname)) return [409, { error: 'name_taken', message: '이미 쓰고 있는 이름이에요' }];
     if (!joinAllowed(clientIp(req))) return [429, { error: '가입 요청이 너무 많아요. 잠시 뒤에 다시 해 주세요' }]; //형식이 맞는 요청만 횟수에 셈
     const userId = crypto.randomUUID();
-    db.users[userId] = { school, dept, nickname, pw: hashPw(b.password), ranking: true, createdAt: Date.now(), lastDay: dateKey(), consent: { policy: POLICY_VERSION, age14: true, at: Date.now() } };
+    db.users[userId] = { school, dept, nickname, pw: hashPw(b.password), ranking: true, createdAt: Date.now(), lastDay: dateKey(), consent: { policy: POLICY_VERSION, terms: b.terms === true, age14: true, at: Date.now() } };
     const token = newSession(db.users[userId]);
     requestSchool(school, userId);
     save();
@@ -597,14 +598,15 @@ const routes = {
     const d = q.get('date');
     const date = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : dateKey();
     const o = { school: q.get('school') || undefined, dept: q.get('dept') || undefined, userId: q.get('userId') || undefined };
-    return q.get('period') === 'month' ? leagueMonth(date, o) : league(date, o);
+    const lg = q.get('period') === 'month' ? leagueMonth(date, o) : league(date, o);
+    return { ...lg, seeds: !!(db.config.seeds && seedIds.length) };      //데모 사용자가 섞여 있는지 (화면에 알림)
   },
 };
 
 function serveFile(res, file) {
   fs.readFile(file, (err, buf) => {
     if (err) return sendJSON(res, 404, { error: 'not found' });
-    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': path.extname(file) === '.woff2' ? 'public, max-age=31536000, immutable' : 'no-cache' }); //글꼴 파일은 바뀌지 않으니 오래 캐시
     res.end(buf);
   });
 }
@@ -640,10 +642,10 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(DIR, 'public', 'admin.html')));
   }
-  //개인정보 처리방침
-  if (req.method === 'GET' && url.pathname === '/privacy') {
+  //개인정보 처리방침 · 이용약관
+  if (req.method === 'GET' && (url.pathname === '/privacy' || url.pathname === '/terms')) {
     const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    const html = fs.readFileSync(path.join(DIR, 'public', 'privacy.html'), 'utf8')
+    const html = fs.readFileSync(path.join(DIR, 'public', url.pathname.slice(1) + '.html'), 'utf8')
       .replaceAll('{{CONTACT}}', PRIVACY_CONTACT ? esc(PRIVACY_CONTACT) : '(운영자가 아직 문의처를 등록하지 않았어요)')
       .replaceAll('{{OWNER}}', esc(PRIVACY_OWNER))
       .replaceAll('{{RETENTION}}', String(RETENTION_DAYS))

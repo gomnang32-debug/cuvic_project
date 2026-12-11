@@ -762,6 +762,7 @@ function viewJoin() {
           <div class="field"><label for="pw">비밀번호</label><input class="input" id="pw" type="password" minlength="4" maxlength="32" placeholder="4자 이상" autocomplete="new-password"></div>
         </div>
         <div class="consent">
+          <label><input type="checkbox" id="terms"><span><b>[필수]</b> <a href="/terms" target="_blank" rel="noopener">이용약관</a>에 동의해요.</span></label>
           <label><input type="checkbox" id="agree"><span><b>[필수]</b> <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a>을 읽었고, 개인정보 수집·이용과 국외 이전(일본·싱가포르)에 동의해요.</span></label>
           <label><input type="checkbox" id="age14"><span><b>[필수]</b> 만 14세 이상이에요.</span></label>
           <a class="privacy-link" href="/privacy" target="_blank" rel="noopener">개인정보 처리방침 보기 ›</a>
@@ -786,11 +787,12 @@ function viewJoin() {
     if (!nickname) return ($('#err').textContent = '이름을 적어 주세요.');
     const password = $('#pw').value;
     if (password.length < 4) return ($('#err').textContent = '비밀번호는 4자 이상으로 정해 주세요.');
+    if (!$('#terms').checked) return ($('#err').textContent = '이용약관에 동의해야 가입할 수 있어요.');
     if (!$('#agree').checked) return ($('#err').textContent = '개인정보 처리방침에 동의해야 가입할 수 있어요.');
     if (!$('#age14').checked) return ($('#err').textContent = '만 14세 미만은 가입할 수 없어요.');
     $('#joinBtn').disabled = true;
     try {
-      const r = await api('/api/register', { school, dept, nickname, password, agree: true, age14: true });
+      const r = await api('/api/register', { school, dept, nickname, password, terms: true, agree: true, age14: true });
       saveAccount({ userId: r.userId, token: r.token, school: r.school, schoolStatus: r.schoolStatus, dept, nickname, ranking: true });
       history.replaceState(null, '', '#battle');                         //가입 뒤 첫 화면은 대항전
       await boot();

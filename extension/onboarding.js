@@ -86,6 +86,7 @@ box.addEventListener('blur', () => {
 });
 if (st.profile && !resolveSchool(st.profile.school)) requested = st.profile.school;
 $('#privacyLink').href = (st.settings.serverUrl || 'https://build-university.onrender.com').replace(/\/$/, '') + '/privacy';
+$('#termsLink').href = (st.settings.serverUrl || 'https://build-university.onrender.com').replace(/\/$/, '') + '/terms';
 setHint();
 preview();
 
@@ -99,6 +100,7 @@ $('#form').onsubmit = async (e) => {
   if (!school || !nickname) return ($('#err').textContent = '학교와 이름을 적어 주세요.');
   const password = $('#pw').value;
   if (password.length < 4) return ($('#err').textContent = '비밀번호는 4자 이상으로 정해 주세요.');
+  if (!$('#terms').checked) return ($('#err').textContent = '이용약관에 동의해야 시작할 수 있어요.');
   if (!$('#agree').checked) return ($('#err').textContent = '개인정보 처리방침에 동의해야 시작할 수 있어요.');
   if (!$('#age14').checked) return ($('#err').textContent = '만 14세 미만은 쓸 수 없어요.');
   $('#submit').disabled = true;
@@ -106,7 +108,7 @@ $('#form').onsubmit = async (e) => {
   const settings = { ...st.settings, ranking: true, studyMode: true };
   let profile;
   try {
-    profile = await register({ ...st, settings }, { school, dept, nickname, password, agree: true, age14: true });
+    profile = await register({ ...st, settings }, { school, dept, nickname, password, terms: true, agree: true, age14: true });
   } catch (err) {
     $('#err').textContent = err.status === 409 ? '이미 쓰고 있는 이름이에요. 다른 이름을 골라 주세요.' : err.message;
     $('#submit').disabled = false;

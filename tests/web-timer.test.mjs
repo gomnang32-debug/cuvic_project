@@ -31,6 +31,7 @@ async function openAndJoin(nick = '테스트' + Math.random().toString(36).slice
   await page.press('#school', 'Tab'); // 칸을 벗어나면 공식 이름으로 바뀜
   await page.fill('#nick', nick);
   await page.fill('#pw', '1234');
+  await page.check('#terms');
   await page.check('#agree');
   await page.check('#age14');
   await page.click('#joinBtn');
@@ -155,6 +156,10 @@ test('가입: 개인정보 처리방침 동의·만 14세 확인 없이는 가�
   await page.press('#school', 'Tab');
   await page.fill('#nick', '동의안함');
   await page.fill('#pw', '1234');
+  await page.click('#joinBtn');
+  await page.waitForTimeout(300);
+  assert.match(await page.textContent('#err'), /이용약관/);
+  await page.check('#terms');
   await page.click('#joinBtn');
   await page.waitForTimeout(300);
   assert.match(await page.textContent('#err'), /처리방침/);
@@ -439,5 +444,21 @@ test('과목을 고르면 큰 시계가 그 과목 시간(처음엔 0초)으로 
   assert.match(await page.textContent('#bigT'), /^00:00:(1[89]|2\d)/);
   await page.click('[data-subj=""]');                                     //'전체'는 오늘 합계
   assert.match(await page.textContent('#bigT'), /^00:0(0:5\d|1:0\d)/);  //30+20+10초
+  await page.close();
+});
+
+test('법: 하단에 대학과 관계없음 안내와 약관 링크, 이용약관 페이지, 글꼴은 직접 제공', async () => {
+  const page = await browser.newPage();
+  const ext = [];
+  page.on('request', (r) => { if (!r.url().startsWith(srv.url)) ext.push(r.url()); });
+  await page.goto(srv.url + '/#battle');
+  await page.waitForSelector('.site-foot');
+  assert.match(await page.textContent('.site-foot'), /관계없는 학생 프로젝트/);
+  assert.equal(ext.filter((u) => /googleapis|gstatic/.test(u)).length, 0, 'Google Fonts로 요청이 나감');
+  const t = await (await fetch(srv.url + '/terms')).text();
+  assert.match(t, /이용약관/);
+  assert.ok(!t.includes('{{'), '약관에 채워지지 않은 자리가 남음');
+  const f = await fetch(srv.url + '/fonts/fonts.css');
+  assert.equal(f.status, 200);
   await page.close();
 });

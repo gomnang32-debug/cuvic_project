@@ -158,3 +158,9 @@
 .dd-form { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-bottom: 10px; }
 .dd-form .input { height: 44px; }
 .dd-form .btn { height: 44px; padding: 0 16px; }
+
+/*사이트 하단: 대학과 관계없음 안내 · 약관 링크*/
+.site-foot { max-width: 1120px; margin: 8px auto 0; padding: 20px 20px 36px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 1.6; word-break: keep-all; display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; }
+.site-foot .links { display: flex; gap: 14px; }
+.site-foot a { color: var(--ink2); text-decoration: none; }
+.site-foot a:hover { color: var(--ink); }

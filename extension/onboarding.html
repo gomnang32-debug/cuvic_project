@@ -5,8 +5,7 @@
 <script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>첫 실행 설정 · BUILD 대학교</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="styles/common.css">
 <style>
   .page { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
@@ -59,6 +58,7 @@
       </div>
       <div class="vs" id="vs" hidden></div>
       <div class="consent">
+        <label><input type="checkbox" id="terms"><span><b>[필수]</b> <a id="termsLink" href="https://build-university.onrender.com/terms" target="_blank" rel="noopener">이용약관</a>에 동의해요.</span></label>
         <label><input type="checkbox" id="agree"><span><b>[필수]</b> <a id="privacyLink" href="https://build-university.onrender.com/privacy" target="_blank" rel="noopener">개인정보 처리방침</a>을 읽었고, 개인정보 수집·이용과 국외 이전(일본·싱가포르)에 동의해요. 공부 탭인지 판별하려고 지금 보고 있는 탭의 주소와 제목을 읽지만, 이 브라우저 안에서만 쓰고 서버로 보내지 않아요.</span></label>
         <label><input type="checkbox" id="age14"><span><b>[필수]</b> 만 14세 이상이에요.</span></label>
       </div>
