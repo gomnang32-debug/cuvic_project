@@ -16,7 +16,7 @@ import { buildLeague, ranked, userScore, SCHOOLS, DEPTS } from '../extension/lib
 import { dateKey, kstMidnight, parseKey } from '../extension/lib/util.js';
 import { resolveSchool, norm } from '../extension/lib/schools.js';
 import { openStore } from './store.js';
-import { seedUsers, seedDay, isSeed } from './seed.js';
+import { seedUsers, seedDay, dayPlan, isSeed } from './seed.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8787);
@@ -37,7 +37,8 @@ const PRIVACY_CONTACT = process.env.PRIVACY_CONTACT || '';                  //�
 const PRIVACY_OWNER = process.env.PRIVACY_OWNER || 'BUILD 대학교 운영자';    //개인정보 보호책임자 이름
 //시드(가짜) 사용자
 const SEED_USERS = Math.max(0, Math.min(5000, Number(process.env.SEED_USERS || 0))); //이만큼 만들어 랭킹을 채움 (0이면 있던 시드 계정도 지움)
-const SEED_HISTORY_DAYS = 28;                                               //처음 만들 때 채우는 지난 기록 일수
+const SEED_FROM = /^\d{4}-\d{2}-\d{2}$/.test(process.env.SEED_FROM || '') ? process.env.SEED_FROM : '2026-09-01'; //시드 기록 시작일 (가입일도 이날부터 흩어짐)
+const SEED_ARCHIVE_V = 1;                                                    //시드 기록 만드는 방식이 바뀌면 올림 → Supabase 시드 기록을 다시 채움
 const ROOT = path.join(DIR, '..');
 const STATIC = [
   // [URL 접두어, 실제 폴더]  — 사이트는 확장 프로그램과 같은 라이브러리·스타일을 그대로 씀
@@ -62,7 +63,8 @@ try {
   process.exit(1);
 }
 const db = store.db;
-const save = store.save;
+let dbVer = 0;                                                               //기록이 바뀔 때마다 올라감 (계산 결과 캐시용)
+const save = () => { dbVer++; store.save(); };
 // 로그인 토큰은 해시로만 보관 (DB가 새어 나가도 토큰으로 로그인할 수 없게). 예전 형식(토큰 그대로)은 읽을 때 바꿈
 const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 for (const u of Object.values(db.users)) {
@@ -107,7 +109,7 @@ function approveSchool(k, by) {
 const STUDYING_TTL = 2.5 * 60 * 1000; // 2.5분 동안 소식 없으면 '공부 중'에서 빠짐
 
 function realUsers(date, now) {
-  const day = { ...(db.days[date] || {}), ...(date === dateKey(now) ? seedToday(now) : {}) }; //오늘이면 시드 사용자 기록도 합침
+  const day = { ...(db.days[date] || {}), ...(date === dateKey(now) ? seedToday(now) : seedPast(date)) }; //시드 기록은 저장하지 않고 계산해서 합침
   return Object.entries(day)
     .filter(([id]) => db.users[id] && schoolStatus(db.users[id].school) === 'ok' && (db.config.seeds || !isSeed(id, db.users[id])))
     .map(([id, d]) => {
@@ -149,6 +151,26 @@ function leagueMonth(date, q = {}) {
   const u = own(db.users, q.userId) ? db.users[q.userId] : null;
   const school = u ? u.school : q.school && canonicalSchool(q.school);
   const status = school ? schoolStatus(school) : null;
+  const key = `${date}|${Math.floor(now / 60000)}|${dbVer}`;
+  let list = monthCache.get(key);
+  if (!list) {                                                              //시드가 많아서 같은 1분 동안은 다시 더하지 않음
+    monthCache.set(key, (list = monthSum(date, now, today)));
+    if (monthCache.size > 6) monthCache.delete(monthCache.keys().next().value);
+  }
+  const lg = buildLeague({ date, now, demo: false, real: list.map((x) => ({ ...x })), school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: shownEvents(today) });
+
+  const [y, m] = date.split('-').map(Number);
+  const ends = parseKey(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`).getTime();
+  return { ...lg, demo: false, period: 'month', month: `${y}-${String(m).padStart(2, '0')}`, ends, me: school ? { school, schoolStatus: status } : null };
+}
+const monthCache = new Map();                                               //'날짜|분|버전' → 한 달 합계
+/** 진짜 사용자 기록이 있는 가장 이른 달 */
+function firstRealMonth() {
+  let min = dateKey().slice(0, 7);
+  for (const d of Object.keys(db.days)) if (d.slice(0, 7) < min) min = d.slice(0, 7);
+  return min;
+}
+function monthSum(date, now, today) {
   const sum = new Map();                                                    //사용자 ID → 이번 달 합계
   for (const d of monthDates(date)) {
     for (const r of realUsers(d, now)) {
@@ -159,11 +181,7 @@ function leagueMonth(date, q = {}) {
       if (d === today) x.studying = r.studying;
     }
   }
-  const lg = buildLeague({ date, now, demo: false, real: [...sum.values()], school: status === 'ok' ? school : undefined, dept: u ? u.dept : q.dept, userId: q.userId, events: shownEvents(today) });
-
-  const [y, m] = date.split('-').map(Number);
-  const ends = parseKey(`${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`).getTime();
-  return { ...lg, demo: false, period: 'month', month: `${y}-${String(m).padStart(2, '0')}`, ends, me: school ? { school, schoolStatus: status } : null };
+  return [...sum.values()];
 }
 
 /** 순위가 오른 학교가 있으면 '부쉈다' 소식 */
@@ -266,74 +284,128 @@ function removeUser(id) {
 }
 
 //시드 사용자 관리
+//  계정(5000개)은 db.users에 두고 Supabase build_users에 저장.
+//  하루 기록은 결정적으로 계산되므로 메모리 db.days에는 넣지 않고, 화면에 필요할 때 계산(seedToday·seedPast)함.
+//  Supabase에는 보관용으로 따로 넣어 둠(seedArchive): 시작할 때 SEED_FROM~어제, 오늘 것은 10분마다, 자정에 어제 것 확정.
 let seedIds = [];
 let seedCache = { min: -1, data: {} };
+let todayPlans = { date: '', plans: new Map() };                            //오늘 시드 공부 계획 (하루 한 번 계산)
 /** 오늘 시드 사용자 기록 (1분 단위로 다시 계산) */
 function seedToday(now = Date.now()) {
   if (!db.config.seeds) return {};                                          //관리자 페이지에서 데모 데이터를 껐으면 없음
   const min = Math.floor(now / 60000);
   if (seedCache.min !== min) {
     const date = dateKey(now), data = {};
+    if (todayPlans.date !== date) todayPlans = { date, plans: new Map(seedIds.map((id) => [id, dayPlan(id, date)])) };
     for (const id of seedIds) {
-      const d = seedDay(id, date, now);
+      const pl = todayPlans.plans.get(id);
+      const d = pl && seedDay(id, date, now, pl);
       if (d) data[id] = d;
     }
     seedCache = { min, data };
   }
   return seedCache.data;
 }
-/** 시작할 때: SEED_USERS 수에 맞게 계정을 만들거나 지우고, 비어 있는 지난 기록을 채움 */
-function syncSeeds(now = Date.now()) {
-  const want = new Map(SEED_USERS ? seedUsers(SEED_USERS, now).map((x) => [x.id, x.user]) : []);
-  let added = 0, removed = 0, filled = 0;
-  for (const [id, u] of Object.entries(db.users)) if (isSeed(id, u) && !want.has(id)) { removeUser(id); removed++; }
-  for (const [id, u] of want) {
-    if (!own(db.users, id)) { db.users[id] = u; added++; }
-    else if (db.users[id].school !== u.school || db.users[id].dept !== u.dept) { db.users[id].school = u.school; db.users[id].dept = u.dept; }  //학교 분포를 바꾸면 이미 있는 시드 계정도 따라감
-  }
-  seedIds = [...want.keys()];
-  const today = dateKey(now);
-  for (const id of seedIds) {
-    const from = Math.max(now - SEED_HISTORY_DAYS * 86400000, db.users[id].createdAt);
-    for (let t = from; dateKey(t) < today; t += 86400000) {
-      const date = dateKey(t);
-      if (db.days[date]?.[id]) continue;
+/** 지난 날짜의 시드 기록 (가입 전 날짜는 없음). 순위 계산에 필요한 값만, 최근 70일치까지 기억 */
+const pastCache = new Map();
+function seedPast(date) {
+  if (!db.config.seeds || !seedIds.length || date < SEED_FROM) return {};
+  let hit = pastCache.get(date);
+  if (!hit) {
+    hit = {};
+    const end = parseKey(date).getTime() + 86400000;
+    for (const id of seedIds) {
+      if ((db.users[id]?.createdAt || 0) >= end) continue;
       const d = seedDay(id, date);
-      if (d) { (db.days[date] ||= dict())[id] = { ...d, studying: false }; filled++; }
+      if (d) hit[id] = { focusSec: d.focusSec, combos: d.combos, studying: false, lastSeen: d.lastSeen };
     }
+    pastCache.set(date, hit);
+    if (pastCache.size > 70) pastCache.delete(pastCache.keys().next().value);
   }
+  return hit;
+}
+/** 시작할 때: SEED_USERS 수에 맞게 계정을 만들거나 지움 (예전 방식으로 메모리에 들어온 시드 하루 기록은 뺌) */
+function syncSeeds(now = Date.now()) {
+  const want = new Map(SEED_USERS ? seedUsers(SEED_USERS, now, parseKey(SEED_FROM).getTime()).map((x) => [x.id, x.user]) : []);
+  for (const [id, u] of Object.entries(db.users)) if (isSeed(id, u) && !want.has(id)) removeUser(id);
+  for (const [id, u] of want) {
+    const cur = db.users[id];
+    if (!own(db.users, id)) db.users[id] = u;
+    else if (cur.school !== u.school || cur.dept !== u.dept || cur.createdAt !== u.createdAt) Object.assign(cur, { school: u.school, dept: u.dept, createdAt: u.createdAt }); //분포·가입일을 바꾸면 따라감
+  }
+  for (const d of Object.values(db.days)) for (const id of Object.keys(d)) if (isSeed(id, db.users[id]) || id.startsWith('seed-')) delete d[id];
+  seedIds = [...want.keys()];
+  pastCache.clear();
   save();
 }
-/** 1분마다: 날짜가 바뀌면 어제 시드 기록을 확정해 저장하고, 오늘 기록은 10분마다 Supabase에 저장, 가끔 시드 소식을 남김 */
+/** 그날 시드 기록 전체 (Supabase 보관용 행: [날짜, ID, 기록]) */
+function seedRows(date, until = Infinity) {
+  const end = parseKey(date).getTime() + 86400000;
+  const rows = [];
+  for (const id of seedIds) {
+    if ((db.users[id]?.createdAt || 0) >= end) continue;
+    const d = seedDay(id, date, until);
+    if (d) rows.push([date, id, until === Infinity ? { ...d, studying: false } : d]);
+  }
+  return rows;
+}
+//Supabase 보관 작업은 한 줄로 세워 차례로 (겹치지 않게)
+let archiveQ = Promise.resolve();
+const archiveJob = (fn) => (archiveQ = archiveQ.then(fn).catch((e) => console.error('  시드 기록 보관 실패:', e.message)));
+const tick = () => new Promise((r) => setImmediate(r));                     //오래 걸리는 계산 중에도 요청을 받게 잠깐 양보
+/** 시작할 때 한 번: Supabase에 SEED_FROM~어제 시드 기록을 채움 (이미 채운 날은 건너뜀) */
+function fillArchive() {
+  const ar = store.archive;
+  if (!ar) return;
+  archiveJob(async () => {
+    await store.flush();                                                    //시드 계정부터 저장돼 있어야 기록을 넣을 수 있음
+    const want = { v: SEED_ARCHIVE_V, n: seedIds.length, from: SEED_FROM };
+    const meta = await ar.meta();
+    const same = meta && meta.v === want.v && meta.n === want.n && meta.from === want.from;
+    if (!same) { await ar.clear(dateKey()); await ar.setMeta({ ...want, upTo: '' }); }
+    if (!seedIds.length) return;
+    const yesterday = dateKey(Date.now() - 86400000);
+    let date = same && meta.upTo ? dateKey(parseKey(meta.upTo).getTime() + 86400000 + 3600000) : SEED_FROM;
+    let count = 0;
+    while (date <= yesterday) {
+      const rows = seedRows(date);
+      for (let i = 0; i < rows.length; i += 2000) { await ar.put(rows.slice(i, i + 2000)); await tick(); }
+      count += rows.length;
+      await ar.setMeta({ ...want, upTo: date });
+      date = dateKey(parseKey(date).getTime() + 86400000 + 3600000);
+      await tick();
+    }
+    if (count) console.log(`  시드 기록 보관          ${count.toLocaleString()}개를 Supabase에 넣었어요`);
+  });
+}
+/** 1분마다: 자정이 지나면 어제 시드 기록을 확정해 보관, 오늘 기록은 10분마다 보관, 가끔 시드 소식을 남김 */
 let seedDate = dateKey();
 let seedPrev = {};
 let seedSavedMin = -Infinity;
-const SEED_SAVE_MIN = 10;                                                   //오늘 시드 기록 저장 간격 (분)
+const SEED_SAVE_MIN = 10;                                                   //오늘 시드 기록 보관 간격 (분)
 function seedTick(now = Date.now()) {
   if (!seedIds.length || !db.config.seeds) return;
   const today = dateKey(now);
   if (today !== seedDate) {
-    for (const id of seedIds) {
-      const d = seedDay(id, seedDate);                                      //어제 하루 전체로 확정
-      if (d) (db.days[seedDate] ||= dict())[id] = { ...d, studying: false };
-    }
+    const y = seedDate;                                                     //어제 하루 전체로 확정
+    if (store.archive) archiveJob(async () => { await store.flush(); await store.archive.put(seedRows(y)); const m = await store.archive.meta(); if (m && (!m.upTo || m.upTo < y)) await store.archive.setMeta({ ...m, upTo: y }); });
     seedDate = today;
     seedPrev = {};
-    save();
   }
   const cur = seedToday(now);
-  if (now / 60000 - seedSavedMin >= SEED_SAVE_MIN) {
+  if (store.archive && now / 60000 - seedSavedMin >= SEED_SAVE_MIN) {
     seedSavedMin = now / 60000;
-    const day = (db.days[today] ||= dict());
-    for (const [id, d] of Object.entries(cur)) day[id] = d;                 //오늘 기록도 저장소에 남김
+    const rows = Object.entries(cur).map(([id, d]) => [today, id, d]);
+    archiveJob(async () => { await store.flush(); await store.archive.put(rows); }); //오늘 기록도 Supabase에 남김 (계정이 먼저 저장돼 있어야 함)
   }
   const first = !Object.keys(seedPrev).length;
+  const p = 0.25 * Math.min(1, 500 / seedIds.length);                       //사람이 많아도 소식이 시드로 도배되지 않게
   for (const [id, d] of Object.entries(cur)) {
-    const p = seedPrev[id];
+    const prev = seedPrev[id];
     const u = db.users[id];
-    if (!first && u && Math.random() < 0.25) {                              //소식이 시드로 도배되지 않게 일부만
-      if (d.combos > (p?.combos || 0)) pushEvent(today, u.school, `${u.nickname}님이 25분 집중 콤보 달성 · +5점`, id);
-      else if (d.studying && !p?.studying) pushEvent(today, u.school, `${u.nickname}님이 공부 모드를 켰어요`, id);
+    if (!first && u && Math.random() < p) {
+      if (d.combos > (prev?.combos || 0)) pushEvent(today, u.school, `${u.nickname}님이 25분 집중 콤보 달성 · +5점`, id);
+      else if (d.studying && !prev?.studying) pushEvent(today, u.school, `${u.nickname}님이 공부 모드를 켰어요`, id);
     }
   }
   seedPrev = cur;
@@ -599,7 +671,7 @@ const routes = {
     const date = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : dateKey();
     const o = { school: q.get('school') || undefined, dept: q.get('dept') || undefined, userId: q.get('userId') || undefined };
     const lg = q.get('period') === 'month' ? leagueMonth(date, o) : league(date, o);
-    return { ...lg, seeds: !!(db.config.seeds && seedIds.length) };      //데모 사용자가 섞여 있는지 (화면에 알림)
+    return { ...lg, seeds: !!(db.config.seeds && seedIds.length), firstMonth: db.config.seeds && seedIds.length ? SEED_FROM.slice(0, 7) : firstRealMonth() }; //데모 사용자가 섞여 있는지 · 볼 수 있는 가장 이른 달
   },
 };
 
@@ -660,6 +732,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
     return res.end(fs.readFileSync(path.join(DIR, 'public', 'index.html')));
   }
+  if (req.method === 'GET' && url.pathname === '/og.png') return serveFile(res, path.join(DIR, 'public', 'og.png')); //링크 공유 미리보기 그림
   if (req.method === 'GET' && url.pathname === '/theme.js') return serveFile(res, path.join(ROOT, 'extension', 'theme.js'));
   if (req.method === 'GET') {
     for (const [prefix, dir] of STATIC) {
@@ -675,7 +748,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 syncSeeds();
-seedTick();                                                                 //시작하자마자 오늘 시드 기록도 저장
+seedTick();                                                                 //시작하자마자 오늘 시드 기록도 보관
+fillArchive();                                                              //지난 시드 기록 보관 (뒤에서 천천히)
 sweep();
 setInterval(sweep, 6 * 3600 * 1000).unref();                               //6시간마다 보관 기간 정리
 setInterval(seedTick, 60 * 1000).unref();                                   //1분마다 시드 기록·소식

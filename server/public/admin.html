@@ -67,7 +67,7 @@
   function showConfig(c) {
     const sw = document.getElementById('seedSw');
     sw.setAttribute('aria-checked', String(c.seeds));
-    document.getElementById('seedMeta').textContent = c.seeds ? `켜짐 · ${c.seedUsers}명이 대항전 순위와 소식에 보여요` : `꺼짐 · 대항전에는 진짜 가입한 사람만 보여요 (데이터는 지우지 않아서 다시 켜면 바로 돌아와요)`;
+    document.getElementById('seedMeta').textContent = c.seeds ? '' : `꺼짐 · 대항전에는 진짜 가입한 사람만 보여요 (데이터는 지우지 않아서 다시 켜면 바로 돌아와요)`;
   }
   document.getElementById('seedSw').onclick = async (e) => {
     const on = e.currentTarget.getAttribute('aria-checked') !== 'true';

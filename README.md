@@ -41,7 +41,7 @@ node server/server.js
 
 ## 2. 시연 (내 노트북에서 실행, 배포 없이)
 1. `server/.env.example`을 `server/.env`로 복사하고 `SUPABASE_SECRET_KEY=` 뒤에 Supabase의 Secret key를 붙여 넣어요. (이 파일은 GitHub에 안 올라가요)
-2. `node server/server.js` → 로그에 `기록 저장소  Supabase (…)`, `시드 사용자  500명`이 보이면 준비 끝. 처음 한 번은 시드 500명과 지난 4주 기록을 Supabase에 넣느라 몇 초 걸려요.
+2. `node server/server.js` → 로그에 `기록 저장소  Supabase (…)`, `시드 사용자  5000명`이 보이면 준비 끝. 처음 한 번은 9월 1일부터의 시드 기록(약 25만 개)을 Supabase에 넣느라 1~2분 걸려요(서버는 그동안에도 바로 써요).
 3. 브라우저에서 http://localhost:8787 (같은 와이파이의 다른 기기에서 보려면 `node server/server.js --lan`)
 4. 끌 때는 `Ctrl+C` — 남은 기록을 Supabase에 저장하고 꺼져요.
 - Supabase 무료 프로젝트는 일주일 넘게 안 쓰면 일시 정지돼요. 시연 전날 한 번 켜 보고, 서버가 "기록 저장소를 열지 못해서…"라며 안 뜨면 Supabase 대시보드에서 **Resume**을 눌러요.
@@ -49,7 +49,7 @@ node server/server.js
 ## 3. 배포 (Render 무료)
 - 주소: **https://build-university.onrender.com** (관리자: `/admin`)
 - Render › Web Service, Region Singapore, Free. Build `npm install --omit=dev`, Start `node server/server.js`
-- 환경변수: `HOST=0.0.0.0`, `TRUST_PROXY=1`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SEED_USERS=500`(비우면 시드 계정을 지움), `ADMIN_PASSWORD`
+- 환경변수: `HOST=0.0.0.0`, `TRUST_PROXY=1`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SEED_USERS=5000`(비우면 시드 계정을 지움, **노트북 `.env`와 같은 값으로**), `ADMIN_PASSWORD`
 - `main`에 push하면 자동으로 다시 배포돼요.
 - 노트북 서버와 배포 서버는 같은 Supabase를 써요. **둘을 동시에 켜면 서로 기록을 덮어쓰니 하나만 켜요.**
 - 무료 서버는 15분 동안 접속이 없으면 잠들고, 다음 접속 때 깨어나는 데 1분쯤 걸려요. 시연 직전에 한 번 열어 두세요.
@@ -120,7 +120,9 @@ node server/server.js
 - 서버 부정 방지: 지난 보고 이후 흐른 시간보다 순공이 더 늘어날 수 없음
 
 ### 시드(시연용) 사용자
-- `SEED_USERS=500`이면 서버가 시작할 때 계정 500개(30개 학교·여러 학과)와 지난 4주 기록을 저장소(Supabase)에 넣어요.
+- `SEED_USERS=5000`이면 서버가 시작할 때 계정 5000개(30개 학교·여러 학과)를 만들어요. 가입일은 `SEED_FROM`(기본 2026-09-01)부터 12월 초 사이로 흩어져요.
+- 시드의 하루 기록은 정해진 난수로 계산되므로 서버 메모리에는 올리지 않고 필요할 때 계산해요. Supabase에는 보관용으로 `SEED_FROM`~어제 기록(약 25만 행, 100MB 안팎)을 한 번 넣고, 오늘 기록은 10분마다, 자정에 어제 기록을 확정해 넣어요.
+- 대항전 '한 달'에서 ‹ ›로 지난달(9월부터) 최종 순위를 볼 수 있어요.
 - 오늘 기록은 사람마다 정해진 공부 시간대(아침형·낮형·저녁형)에 맞춰 시간이 갈수록 차올라요. Supabase에는 10분마다 저장되고, 하루가 끝나면 그날 최종 기록으로 확정돼요.
 - 시드 계정은 ID가 `seed-`로 시작하고 `seed: true`가 붙어 있으며, 로그인할 수 없어요. 대항전 순위의 '실사용자' 표시는 진짜 가입자가 있는 학교에만 붙어요.
 - `SEED_USERS=0`으로 바꾸고 서버를 다시 켜면 시드 계정과 그 기록을 전부 지워요. (진짜 사용자는 그대로)

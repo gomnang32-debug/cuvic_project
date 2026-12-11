@@ -63,18 +63,18 @@ function supabaseStore(url, key) {
     return r.status === 204 || method !== 'GET' ? null : r.json();
   }
   /** 표 전체 읽기 (한 번에 1000행까지만 주므로 나눠서) */
-  async function all(table, cols, order) {
+  async function all(table, cols, order, filter = '') {
     const out = [];
     for (let from = 0; ; from += 1000) {
-      const rows = await call('GET', `${table}?select=${cols}&order=${order}&limit=1000&offset=${from}`);
+      const rows = await call('GET', `${table}?select=${cols}&order=${order}&limit=1000&offset=${from}${filter}`);
       out.push(...rows);
       if (rows.length < 1000) return out;
     }
   }
   const q = (v) => `"${String(v).replace(/["\\]/g, '\\$&')}"`; // in.(…) 안에 넣을 값
   async function upsert(table, onConflict, rows) {
-    for (let i = 0; i < rows.length; i += 500)
-      await call('POST', `${table}?on_conflict=${onConflict}`, rows.slice(i, i + 500), { prefer: 'resolution=merge-duplicates,return=minimal' });
+    for (let i = 0; i < rows.length; i += 1000)
+      await call('POST', `${table}?on_conflict=${onConflict}`, rows.slice(i, i + 1000), { prefer: 'resolution=merge-duplicates,return=minimal' });
   }
 
   // 마지막으로 저장한 내용 (행 → JSON 문자열). 이것과 달라진 행만 올리고, 사라진 행은 지운다
@@ -104,7 +104,7 @@ function supabaseStore(url, key) {
       }
       const [users, days, meta] = await Promise.all([
         all('build_users', 'id,data', 'id'),
-        all('build_days', 'date,user_id,data', 'date,user_id'),
+        all('build_days', 'date,user_id,data', 'date,user_id', '&user_id=not.like.seed-*'), //시드 기록은 메모리에 올리지 않음 (archive 참고)
         all('build_meta', 'key,value', 'key'),
       ]);
       const raw = { users: {}, days: {}, events: {}, ranks: {}, schools: undefined, config: undefined };
@@ -146,6 +146,16 @@ function supabaseStore(url, key) {
       if (gone.u.length) await call('DELETE', `build_users?id=in.(${gone.u.map(q).join(',')})`);
       if (gone.m.length) await call('DELETE', `build_meta?key=in.(${gone.m.map(q).join(',')})`);
       saved = now; // 전부 성공했을 때만 '저장됨'으로 기록 → 실패하면 다음번에 다시 시도
+    },
+    //시드(가짜) 사용자 지난 기록 보관함: 메모리 db와 따로, Supabase build_days에 바로 넣고 빼기만 함
+    archive: {
+      async meta() { return (await call('GET', 'build_meta?select=value&key=eq.seedArchive'))[0]?.value || null; },
+      async setMeta(value) { await upsert('build_meta', 'key', [{ key: 'seedArchive', value, updated_at: new Date().toISOString() }]); },
+      async clear(before) { await call('DELETE', `build_days?user_id=like.seed-*&date=lt.${encodeURIComponent(before)}`); }, //before 날짜 전 것만 (오늘 것은 따로 올림)
+      async put(rows) {
+        const at = new Date().toISOString();
+        await upsert('build_days', 'date,user_id', rows.map(([date, user_id, data]) => ({ date, user_id, data, updated_at: at })));
+      },
     },
   };
 }
@@ -212,5 +222,5 @@ export async function openStore({ dataDir, reset = false, env = process.env, log
       process.exit(0);
     });
   }
-  return { db, save, flush: flushNow, name: backend.name };
+  return { db, save, flush: flushNow, name: backend.name, archive: backend.archive || null }; //archive: Supabase일 때만
 }

@@ -74,7 +74,7 @@ export const todayKey = (d = new Date()) => dateKey(d);
  * Supabase REST(PostgREST)를 흉내 내는 가짜 서버 — server/store.js가 쓰는 만큼만:
  *   GET  /rest/v1/<표>?select=&order=&limit=&offset=
  *   POST /rest/v1/<표>?on_conflict=a,b   (Prefer: resolution=merge-duplicates)
- *   DELETE /rest/v1/<표>?col=eq.x | col=in.("a","b") | col=neq.x
+ *   DELETE /rest/v1/<표>?col=eq.x | col=in.("a","b") | col=neq.x | col=like.a* | col=not.like.a*
  * 비밀 키(apikey)가 맞지 않으면 401
  */
 export async function startFakeSupabase({ key = 'sb_secret_test' } = {}) {
@@ -90,6 +90,10 @@ export async function startFakeSupabase({ key = 'sb_secret_test' } = {}) {
       if (cond.startsWith('eq.') && v !== cond.slice(3)) return false;
       if (cond.startsWith('neq.') && v === cond.slice(4)) return false;
       if (cond.startsWith('in.(') && !parseIn(cond).includes(v)) return false;
+      const like = (pat) => new RegExp('^' + pat.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$').test(v);
+      if (cond.startsWith('like.') && !like(cond.slice(5))) return false;
+      if (cond.startsWith('not.like.') && like(cond.slice(9))) return false;
+      if (cond.startsWith('lt.') && !(v < cond.slice(3))) return false;
     }
     return true;
   };

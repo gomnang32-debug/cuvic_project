@@ -191,3 +191,7 @@ body { background: var(--bg); }
 /*요일별 막대도 공부 달력과 같은 색 단계 (.cal-c 색을 빌려 씀)*/
 .bars .bar.cal-c { padding: 0; aspect-ratio: auto; border-radius: 6px 6px 0 0; }
 .bars .bar.cal-c.l0 { background: var(--line2); }
+
+/*대항전 한 달: 지난달 보기 ‹ ›*/
+.hero .mnav { margin-left: 10px; vertical-align: middle; }
+.hero .mnav button { width: 28px; height: 28px; font-size: 16px; }

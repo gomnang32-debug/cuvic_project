@@ -957,6 +957,13 @@ dash = createDash({
   startLabel: '공부 시작하고 참전하기',
   comboHint: '25분 연속 공부',
   period: settings.period,                                                //대항전 하루/한 달 (마지막으로 고른 것)
+  fetchMonth: (ym) => {                                                    //지난달 대항전 (그달 마지막 날 기준)
+    const [y, m] = ym.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const q = new URLSearchParams({ period: 'month', date: `${ym}-${String(last).padStart(2, '0')}` });
+    if (account) q.set('userId', account.userId);
+    return api('/api/league?' + q).then((j) => ({ ...j, online: true }));
+  },
   onPeriod: (p) => { settings.period = p; saveSettings(); if (view === 'battle') renderMini(); },
   onStart: () => start(),                                                //대항전 화면 아래 '오늘의 공부'에서 바로 보임
   onJoin: () => { location.hash = '#join'; },

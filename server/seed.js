@@ -1,5 +1,6 @@
 //시드(가짜) 사용자 — 대항전 랭킹을 채우는 시연용 계정
-//  SEED_USERS=500 이면 서버가 시작할 때 계정 500개와 지난 4주 기록을 만들어 저장소(Supabase)에 넣고,
+//  SEED_USERS=5000 이면 서버가 시작할 때 계정 5000개를 만들고, SEED_FROM(기본 9월 1일)부터 어제까지의 기록을
+//  Supabase에 따로 넣어 둔다(서버 메모리에는 올리지 않고 필요할 때 계산). 가입일은 9월 초~12월 초 사이로 흩어 놓음.
 //  오늘 기록은 사람마다 정해진 공부 패턴에 맞춰 시간이 갈수록 차오르게 계산한다.
 //  같은 ID·같은 날짜면 언제 계산해도 같은 값이 나오므로(결정적 난수) 서버가 재시작돼도 기록이 튀지 않는다.
 //  계정에는 seed: true 가 붙고 ID는 'seed-'로 시작 → SEED_USERS=0 이면 서버가 전부 지운다.
@@ -78,8 +79,8 @@ function makePlan(n) {
   plan = { n, list };
 }
 
-/** 시드 사용자 n번째 계정 (ID만 정하면 학교·닉네임·성향이 항상 같게 나옴) */
-export function seedUser(i, now = Date.now()) {
+/** 시드 사용자 n번째 계정 (ID만 정하면 학교·닉네임·성향·가입일이 항상 같게 나옴) */
+export function seedUser(i, now = Date.now(), from = now - 60 * 86400000) {
   const id = `${SEED_PREFIX}${String(i).padStart(4, '0')}`;
   const r = rng('user', id);
   const school = schoolPlan(i);
@@ -87,17 +88,18 @@ export function seedUser(i, now = Date.now()) {
   let nickname = pick(r, NICK_A) + pick(r, NICK_B);
   if (r() < 0.35) nickname += Math.floor(r() * 99) + 1;
   nickname = nickname.slice(0, 12);
-  const createdAt = now - Math.floor((10 + r() * 50) * 86400000);    //10~60일 전 가입한 것으로
+  const span = 95 * 86400000;                                        //from부터 95일 안에 가입 (초반에 더 많이)
+  const createdAt = Math.min(now - 3 * 86400000, from + Math.floor(r() ** 1.6 * span));
   return { id, user: { seed: true, tokenHash: 'seed-no-login', school, dept, nickname, ranking: true, createdAt, lastDay: dateKey(now) } };
 }
 
 /** 시드 사용자 1~n번 (닉네임이 겹치면 뒤에 숫자를 붙여 모두 다르게) */
-export function seedUsers(n, now = Date.now()) {
+export function seedUsers(n, now = Date.now(), from) {
   makePlan(n);
   const used = new Set();
   const out = [];
   for (let i = 1; i <= n; i++) {
-    const x = seedUser(i, now);
+    const x = seedUser(i, now, from);
     let nick = x.user.nickname;
     for (let k = 2; used.has(nick); k++) nick = (x.user.nickname.replace(/\d+$/, '').slice(0, 10) + k).slice(0, 12);
     used.add(nick);
@@ -107,8 +109,14 @@ export function seedUsers(n, now = Date.now()) {
   return out;
 }
 
-/** 그 사람의 공부 성향 */
+/** 그 사람의 공부 성향 (사람마다 한 번만 계산) */
+const profiles = new Map();
 function profile(id) {
+  let p = profiles.get(id);
+  if (!p) profiles.set(id, (p = makeProfile(id)));
+  return p;
+}
+function makeProfile(id) {
   const r = rng('profile', id);
   const base = Math.exp(Math.log(3.2) + (r() - 0.5) * 1.6);          //하루 평균 순공 시간 (대략 1.5~7시간, 가끔 더)
   return {
@@ -122,7 +130,7 @@ function profile(id) {
 }
 
 /** 그날 시간대별 공부 계획 (초, 0~23시) — 없으면 null (쉬는 날) */
-function dayPlan(id, date) {
+export function dayPlan(id, date) {
   const p = profile(id);
   const r = rng('day', id, date);
   if (r() > p.activeProb) return null;
@@ -147,8 +155,7 @@ function dayPlan(id, date) {
  * 그날 기록을 until 시각까지 계산 (until이 그날 이후면 하루 전체)
  * 돌려주는 모양은 실제 사용자의 하루 기록과 같음
  */
-export function seedDay(id, date, until = Infinity) {
-  const d = dayPlan(id, date);
+export function seedDay(id, date, until = Infinity, d = dayPlan(id, date)) {
   if (!d) return null;
   const start = parseKey(date).getTime();
   const end = start + 86400000;

@@ -25,12 +25,21 @@ export function createDash(opts) {
   let weekOff = 0;                                                         //내 기록 요일별 그래프: 0 = 이번 주, -1 = 지난주 …
   let view = 'me';
   /** 지금 화면에 쓸 리그: 대항전에서 '한 달'을 골랐으면 한 달 리그, 나머지는 하루 리그 */
+  let lmOff = 0;                                                          //대항전 한 달: 0 = 이번 달, -1 = 지난달 …
+  const pastLG = new Map();                                               //지난달 순위 (한 번 받으면 기억, 끝난 판이라 안 바뀜)
   function pick() {
-    LG = view === 'battle' && period === 'month' && LGmonth ? LGmonth : LGday;
+    LG = view === 'battle' && period === 'month' && LGmonth ? (lmOff < 0 && pastLG.get(monthOf(lmOff)) || LGmonth) : LGday;
   }
+  /** 이번 달에서 off달 떨어진 달 'YYYY-MM' */
+  function monthOf(off) {
+    const [y, m] = (LGmonth?.month || dateKey().slice(0, 7)).split('-').map(Number);
+    const t = new Date(Date.UTC(y, m - 1 + off, 1));
+    return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}`;
+  }
+  const isPast = () => LG?.period === 'month' && LG.month !== LGmonth?.month;  //지난달 판을 보는 중
 
   function liveScore(s) {
-    if (!LG) return s.score;
+    if (!LG || isPast()) return s.score;                                   //끝난 판은 점수가 더 오르지 않음
     const mins = (Date.now() - LG.fetchedAt) / 60000;
     return s.score + s.studying * mins;
   }
@@ -227,7 +236,7 @@ export function createDash(opts) {
   const isMonth = () => LG?.period === 'month';
   /** 이번 달 내 점수 합계 (내 기록 기준) */
   function myMonthPts() {
-    const prefix = dateKey().slice(0, 8);
+    const prefix = (isPast() ? LG.month : dateKey().slice(0, 7)) + '-';
     let pts = 0;
     for (const [k, d] of Object.entries(ST.days || {})) if (k.startsWith(prefix)) pts += userScore(d.focusSec || 0, d.combos || 0);
     return pts;
@@ -259,22 +268,22 @@ export function createDash(opts) {
     <div class="hero" id="hero">
       ${LGmonth ? `<div class="pswitch" role="tablist" aria-label="대항전 기간"><button role="tab" data-period="day" aria-selected="${!isMonth()}" class="${isMonth() ? '' : 'on'}">하루</button><button role="tab" data-period="month" aria-selected="${isMonth()}" class="${isMonth() ? 'on' : ''}">한 달</button></div>` : ''}
       <div style="position:relative;z-index:1">
-        <span class="tagl"><span class="dot live" style="background:#F97316;color:#F97316;width:8px;height:8px"></span>${isMonth() ? `${Number(LG.month.slice(5))}월 학교 대항전` : '오늘의 학교 대항전'}</span>
+        <span class="tagl"><span class="dot live" style="background:#F97316;color:#F97316;width:8px;height:8px"></span>${isMonth() ? `${Number(LG.month.slice(5))}월 학교 대항전` : '오늘의 학교 대항전'}</span>${isMonth() && opts.fetchMonth ? `<span class="wknav mnav"><button data-lm="-1" aria-label="이전 달" ${monthOf(lmOff) <= (LGmonth.firstMonth || '0') ? 'disabled' : ''}>‹</button><button data-lm="1" aria-label="다음 달" ${lmOff >= 0 ? 'disabled' : ''}>›</button></span>` : ''}
         <h1>공부한 만큼, <em>학교 점수가 올라요</em></h1>
-        <div class="sub">${isMonth() ? '한 달 동안 매일의 점수가 쌓여요. 매달 1일 0시에 초기화돼요.' : '공부 1분이 우리 학교 1점. 매일 0시에 초기화돼요.'}</div>
+        <div class="sub">${isPast() ? `${LG.month.slice(0, 4)}년 ${Number(LG.month.slice(5))}월 판의 최종 순위예요.` : isMonth() ? '한 달 동안 매일의 점수가 쌓여요. 매달 1일 0시에 초기화돼요.' : '공부 1분이 우리 학교 1점. 매일 0시에 초기화돼요.'}</div>
         ${!me && ST.profile.schoolStatus && ST.profile.schoolStatus !== 'ok' ? `<div class="box" style="margin-top:18px"><div class="lbl">${ST.profile.schoolStatus === 'rejected' ? '등록이 거절된 학교' : '학교 등록 대기 중'}</div><div style="font-size:22px;font-weight:700;margin:4px 0">${esc(ST.profile.school)}</div><div class="lbl">${ST.profile.schoolStatus === 'rejected' ? '설정 › 랭킹·계정에서 목록에 있는 학교를 다시 골라 주세요.' : '목록에 없는 학교라 승인되면 대항전 점수에 더해져요. 같은 학교 학생 3명이 가입하면 자동 승인돼요. 그동안 공부 기록과 학점은 그대로 쌓여요.'}</div></div>` : ''}
         ${me ? `<div class="rankbig"><span class="r">${me.rank}위</span><div><div class="s" data-live="${esc(me.name)}" data-by="score">${fmtNum(me.live)}점</div><div class="u">${esc(me.name)} · ${fmtNum(byScore.length)}개 학교 중 · 1인 평균 ${avgRank}위</div></div></div>
         <div class="meta"><span><span class="dot live green" style="width:8px;height:8px;background:#4ADE80;color:#4ADE80"></span> 지금 공부 중 <b>${fmtNum(me.studying)}</b>명</span><span>참여 <b>${fmtNum(me.members)}</b>명</span><span>분당 <b>+${fmtNum(me.studying)}</b>점</span></div>` : ''}
       </div>
       <div class="right">
-        <div class="box"><div class="lbl">${isMonth() ? '이번 달 판 마감까지' : '오늘 판 마감까지'}</div><div class="cd" id="cd">--:--:--</div></div>
+        <div class="box"><div class="lbl">${isPast() ? `${Number(LG.month.slice(5))}월 판` : isMonth() ? '이번 달 판 마감까지' : '오늘 판 마감까지'}</div><div class="cd" ${isPast() ? '' : 'id="cd"'}>${isPast() ? '마감' : '--:--:--'}</div></div>
         ${guest ? `<div class="box">
           <div class="lbl">게스트로 구경 중</div>
           <div style="font-size:18px;font-weight:700;margin:6px 0 4px">가입하면 내 공부 시간이 우리 학교 점수가 돼요</div>
           <div class="lbl">지금 기록은 이 브라우저에만 저장돼요.</div>
           <button class="btn" id="joinNow" style="margin-top:12px;background:var(--yellow);color:var(--on-yellow);width:100%">가입하고 참전하기</button>
         </div>` : `<div class="box">
-          <div class="lbl">${isMonth() ? '이번 달 내 기여' : '내 기여'} · ${esc(ST.profile.nickname)}</div>
+          <div class="lbl">${isPast() ? `${Number(LG.month.slice(5))}월 내 기여` : isMonth() ? '이번 달 내 기여' : '내 기여'} · ${esc(ST.profile.nickname)}</div>
           <div style="display:flex;align-items:baseline;gap:10px;margin-top:4px"><span class="cd" style="color:var(--yellow)" id="myPts">${fmtNum(myPts)}점</span><span class="lbl">${me ? `우리 학교 점수의 ${share.toFixed(2)}%` : '학교 승인 후 더해져요'}</span></div>
           <div class="lbl" style="margin-top:8px">다음 콤보(+5점)까지 ${S.state === 'study' ? `${25 - Math.floor((S.comboSec || 0) / 60)}분` : opts.comboHint}</div>
           <div class="bar"><i style="width:${comboPct}%"></i></div>
@@ -361,6 +370,19 @@ export function createDash(opts) {
     $$('.seg button', opts.root).forEach((b) => (b.onclick = () => { rankBy = b.dataset.by; render(); }));
     $$('[data-wk]', opts.root).forEach((b) => (b.onclick = () => { weekOff += Number(b.dataset.wk); render(); }));
     $$('[data-mo]', opts.root).forEach((b) => (b.onclick = () => { monthOff += Number(b.dataset.mo); render(); }));
+    $$('[data-lm]', opts.root).forEach((b) => (b.onclick = async () => {
+      const off = Math.min(0, lmOff + Number(b.dataset.lm));
+      const key = monthOf(off);
+      if (off < 0 && !pastLG.has(key)) {
+        b.disabled = true;
+        const lg = await opts.fetchMonth(key).catch(() => null);           //그달 마지막 날 기준 한 달 순위
+        if (!lg) { b.disabled = false; return; }
+        pastLG.set(key, { ...lg, fetchedAt: Date.now() });
+      }
+      lmOff = off;
+      pick();
+      render();
+    }));
     $$('.pswitch button', opts.root).forEach((b) => (b.onclick = () => {
       if (b.dataset.period === period) return;
       period = b.dataset.period;
