@@ -418,3 +418,26 @@ test('확장 프로그램이 지운 계정을 넘겨줘도 받지 않고(화면 
   assert.deepEqual(unl, ['gone'], '확장 프로그램에 계정을 놓으라고 한 번만 알려야 함');
   await page.close();
 });
+
+test('과목을 고르면 큰 시계가 그 과목 시간(처음엔 0초)으로 바뀌고, 과목마다 따로 흐름', async () => {
+  const page = await openAndJoin();
+  await page.clock.runFor(30_000);                                        //'전체'로 30초
+  await page.click('#subjEdit');
+  for (const n of ['자료구조', '알고리즘']) { await page.fill('#sbIn', n); await page.press('#sbIn', 'Enter'); }
+  await page.click('#sbDone');
+  await page.click('[data-subj="자료구조"]');
+  assert.match(await page.textContent('#bigT'), /^00:00:00/, '새 과목인데 0초부터 시작하지 않음');
+  assert.match(await page.textContent('#bigLbl'), /자료구조/);
+  assert.match(await page.textContent('#dayTotal'), /오늘 합계 0:00:3\d|오늘 합계 00:00:3\d|오늘 합계/);
+  await page.clock.runFor(20_000);
+  assert.match(await page.textContent('#bigT'), /^00:00:(1[89]|2\d)/);
+  await page.click('[data-subj="알고리즘"]');
+  assert.match(await page.textContent('#bigT'), /^00:00:00/);
+  await page.clock.runFor(10_000);
+  assert.match(await page.textContent('#bigT'), /^00:00:(0[89]|1\d)/);
+  await page.click('[data-subj="자료구조"]');                             //돌아오면 자료구조 시간 그대로
+  assert.match(await page.textContent('#bigT'), /^00:00:(1[89]|2\d)/);
+  await page.click('[data-subj=""]');                                     //'전체'는 오늘 합계
+  assert.match(await page.textContent('#bigT'), /^00:0(0:5\d|1:0\d)/);  //30+20+10초
+  await page.close();
+});

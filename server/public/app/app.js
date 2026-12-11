@@ -420,7 +420,8 @@ function viewStudy() {
   $('#goalSel').onchange = (e) => { settings.goalMin = +e.target.value; saveSettings(); updateStudy(true); };
   $('#resetT').onclick = () => {
     //누적 기록(오늘 합계·학점·학교 점수)은 그대로, 큰 시계만 지금부터 다시
-    timer.base = { date: dateKey(), sec: shownToday() };
+    const key = subj.current || '';
+    timer.base = { date: dateKey(), key, sec: key ? shownSubj(key) : shownToday() };  //지금 보는 시계(전체 또는 그 과목)만 0으로
     saveTimer();
     toast('시계를 초기화했어요. 오늘 쌓인 기록은 그대로예요');
     updateStudy(true);
@@ -436,7 +437,7 @@ function renderSubjects() {
   row.innerHTML = [['', '전체'], ...subj.list.map((n) => [n, n])].map(([v, label]) =>
     `<button type="button" class="subj-chip" data-subj="${esc(v)}" aria-pressed="${subj.current === v}">${esc(label)}${v && todayLog[v] >= 60 ? ` <small data-st="${esc(v)}">${dur(todayLog[v])}</small>` : v ? ` <small data-st="${esc(v)}"></small>` : ''}</button>`).join('')
     + '<button type="button" class="subj-chip add" id="subjEdit">추가</button>';
-  $$('#subjRow [data-subj]').forEach((b) => (b.onclick = () => { subj.current = b.dataset.subj; saveDays(); renderSubjects(); }));
+  $$('#subjRow [data-subj]').forEach((b) => (b.onclick = () => { subj.current = b.dataset.subj; saveDays(); renderSubjects(); updateStudy(true); }));
   $('#subjEdit').onclick = editSubjects;
 }
 function updateSubjTimes() {
@@ -560,6 +561,11 @@ function renderTodos() {
   }));
 }
 
+/** 화면에 보이는 오늘 그 과목 공부 시간 (확장 프로그램 모드면 마지막 상태 이후 흐른 시간까지) */
+function shownSubj(key) {
+  const v = subj.log[dateKey()]?.[key] || 0;
+  return v + (key === subj.current && extLinked() && stateNow() === 'study' ? (Date.now() - ext.at) / 1000 : 0);
+}
 /** 화면에 보이는 오늘 공부 시간 (확장 프로그램 모드면 마지막 상태 이후 흐른 시간까지) */
 function shownToday() {
   const d = allDays()[dateKey()] || emptyDay();
@@ -574,12 +580,15 @@ function updateStudy(force) {
   const d = days[dateKey()] || emptyDay();
   // 확장 프로그램 모드에서는 마지막 상태 이후 흐른 시간을 화면에서만 더해 보여줌
   const extra = linked && st === 'study' ? (Date.now() - ext.at) / 1000 : 0;
-  const base = timer.base?.date === dateKey() ? timer.base.sec : 0;          //초기화를 누른 때의 오늘 합계
-  const t = hms(Math.max(0, d.focusSec + extra - base));
+  //큰 시계: '전체'면 오늘 합계, 과목을 고르면 그 과목의 오늘 시간 (과목마다 따로 흐름)
+  const key = subj.current || '';
+  const cur = key ? shownSubj(key) : d.focusSec + extra;
+  const base = timer.base?.date === dateKey() && (timer.base.key || '') === key ? timer.base.sec : 0;  //초기화를 누른 때의 값
+  const t = hms(Math.max(0, cur - base));
   $('#bigT').innerHTML = `${pad(t.h)}:${pad(t.m)}<small>:${pad(t.s)}</small>`;
-  $('#bigLbl').textContent = base ? '이번 공부' : '오늘 공부 시간';
+  $('#bigLbl').textContent = key ? `${key}${base ? ' · 이번 공부' : ' 공부 시간'}` : base ? '이번 공부' : '오늘 공부 시간';
   updateSubjTimes();
-  $('#dayTotal').textContent = base ? `오늘 합계 ${clock(d.focusSec + extra)}` : '';
+  $('#dayTotal').textContent = key || base ? `오늘 합계 ${clock(d.focusSec + extra)}` : '';
   const goal = settings.goalMin * 60;
   $('#goalBar').style.width = Math.min(100, ((d.focusSec + extra) / goal) * 100) + '%';
   $('#goalTxt').textContent = d.focusSec >= goal ? '달성!' : `${dur(goal - d.focusSec)} 남음`;
