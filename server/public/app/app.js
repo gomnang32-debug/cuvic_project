@@ -416,9 +416,9 @@ function renderSubjects() {
   const row = $('#subjRow');
   if (!row) return;
   const todayLog = subj.log[dateKey()] || {};
-  row.innerHTML = [['', '과목 없음'], ...subj.list.map((n) => [n, n])].map(([v, label]) =>
+  row.innerHTML = [['', '전체'], ...subj.list.map((n) => [n, n])].map(([v, label]) =>
     `<button type="button" class="subj-chip" data-subj="${esc(v)}" aria-pressed="${subj.current === v}">${esc(label)}${v && todayLog[v] >= 60 ? ` <small data-st="${esc(v)}">${dur(todayLog[v])}</small>` : v ? ` <small data-st="${esc(v)}"></small>` : ''}</button>`).join('')
-    + '<button type="button" class="subj-chip add" id="subjEdit">+ 과목</button>';
+    + '<button type="button" class="subj-chip add" id="subjEdit">추가</button>';
   $$('#subjRow [data-subj]').forEach((b) => (b.onclick = () => { subj.current = b.dataset.subj; saveDays(); renderSubjects(); }));
   $('#subjEdit').onclick = editSubjects;
 }
@@ -431,7 +431,7 @@ function editSubjects() {
     <form class="todo-add" id="sbForm"><input class="input" id="sbIn" maxlength="20" placeholder="예: 자료구조" aria-label="과목 이름" autocomplete="off"><button class="btn line" type="submit">추가</button></form>
     <ul class="todo-list">${subj.list.map((n) => `<li><span style="flex:1;padding:10px 0;font-size:16px">${esc(n)}</span><button type="button" class="todo-del" data-sdel="${esc(n)}" aria-label="${esc(n)} 지우기">×</button></li>`).join('')}</ul>
     ${subj.list.length ? '' : '<p style="color:var(--ink2)">공부할 과목을 넣어 두면 공부하기 화면에서 골라서 잴 수 있어요. 지금까지 쌓인 과목 기록은 지워지지 않아요.</p>'}
-    <button class="btn go" id="sbDone" style="margin-top:12px">다 했어요</button>`;
+    <button class="btn go" id="sbDone" style="margin-top:12px">추가하기</button>`;
   const m = modal(draw());
   const bind = () => {
     $('#sbForm', m).onsubmit = (e) => {
@@ -471,7 +471,7 @@ function editDdays() {
   const draw = () => `<h2>D-day</h2>
     <form class="dd-form" id="ddForm"><input class="input" id="ddName" maxlength="12" placeholder="예: 기말고사" aria-label="이름" autocomplete="off"><input class="input" type="date" id="ddDate" aria-label="날짜" min="${dateKey()}"><button class="btn line" type="submit">추가</button></form>
     <ul class="todo-list">${ddays().map((x) => `<li><span style="flex:1;padding:10px 0;font-size:16px">${esc(x.name)} · ${x.date.slice(5).replace('-', '월 ')}일</span><button type="button" class="todo-del" data-ddel="${x.name}|${x.date}" aria-label="${esc(x.name)} 지우기">×</button></li>`).join('')}</ul>
-    <button class="btn go" id="ddDone" style="margin-top:12px">다 했어요</button>`;
+    <button class="btn go" id="ddDone" style="margin-top:12px">완료</button>`;
   const m = modal(draw());
   const bind = () => {
     $('#ddForm', m).onsubmit = (e) => {
