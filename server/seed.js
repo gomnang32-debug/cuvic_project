@@ -90,7 +90,7 @@ export function seedUser(i, now = Date.now(), from = now - 60 * 86400000) {
   nickname = nickname.slice(0, 12);
   const span = 95 * 86400000;                                        //from부터 95일 안에 가입 (초반에 더 많이)
   const createdAt = Math.min(now - 3 * 86400000, from + Math.floor(r() ** 1.6 * span));
-  return { id, user: { seed: true, tokenHash: 'seed-no-login', school, dept, nickname, ranking: true, createdAt, lastDay: dateKey(now) } };
+  return { id, user: { seed: true, tokenHash: 'seed-no-login', school, dept, nickname, createdAt, lastDay: dateKey(now) } };
 }
 
 /** 시드 사용자 1~n번 (닉네임이 겹치면 뒤에 숫자를 붙여 모두 다르게) */

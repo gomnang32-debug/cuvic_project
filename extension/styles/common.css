@@ -114,7 +114,6 @@ a:hover { color: var(--navy); }
 @keyframes ping { 0% { transform: scale(.6); opacity: .5; } 100% { transform: scale(1.8); opacity: 0; } }
 
 .tag { display: inline-flex; align-items: center; font-size: 13px; color: var(--muted); background: var(--soft); border-radius: 4px; padding: 3px 7px; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* 테마 전환 버튼 */
@@ -136,5 +135,3 @@ input[type="date"].input { color-scheme: inherit; }
 .consent input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--ink); flex: none; cursor: pointer; }
 .consent b { color: var(--ink); font-weight: 600; }
 .consent a { color: var(--ink); }
-.legal-foot { margin-top: 18px; font-size: 13px; color: var(--muted); }
-.legal-foot a { color: inherit; }

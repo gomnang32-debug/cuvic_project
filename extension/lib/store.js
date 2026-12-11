@@ -8,7 +8,6 @@ export function defaults() {
       studyMode: false,
       goalMin: 240,
       idleMin: 5,
-      ranking: true,
       notify: { distract: true, goal: true, rank: true },
       serverUrl: 'https://build-university.onrender.com', //배포한 사이트 (노트북 시연은 설정에서 http://localhost:8787 로)
       demoLeague: true,

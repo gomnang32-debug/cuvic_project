@@ -14,7 +14,7 @@ export const VIEW_TITLES = { me: '내 기록', battle: '학교 대항전', campu
 
 /**
  * @param {{ root: HTMLElement, settingsHref: string, startLabel: string, comboHint: string, onStart: () => any, onJoin?: () => any, studySlot?: boolean }} opts
- * 데이터: ST = { profile, settings: { goalMin, semesterStart, ranking }, days }, S = { state, comboSec }, LG = 리그
+ * 데이터: ST = { profile, settings: { goalMin, semesterStart }, days }, S = { state, comboSec }, LG = 리그
  */
 export function createDash(opts) {
   let ST = null, S = null, LG = null;

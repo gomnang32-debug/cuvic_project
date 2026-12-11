@@ -510,7 +510,7 @@ const routes = {
     if (findByName(nickname)) return [409, { error: 'name_taken', message: '이미 쓰고 있는 이름이에요' }];
     if (!joinAllowed(clientIp(req))) return [429, { error: '가입 요청이 너무 많아요. 잠시 뒤에 다시 해 주세요' }]; //형식이 맞는 요청만 횟수에 셈
     const userId = crypto.randomUUID();
-    db.users[userId] = { school, dept, nickname, pw: hashPw(b.password), ranking: true, createdAt: Date.now(), lastDay: dateKey(), consent: { policy: POLICY_VERSION, terms: b.terms === true, age14: true, at: Date.now() } };
+    db.users[userId] = { school, dept, nickname, pw: hashPw(b.password), createdAt: Date.now(), lastDay: dateKey(), consent: { policy: POLICY_VERSION, terms: b.terms === true, age14: true, at: Date.now() } };
     const token = newSession(db.users[userId]);
     requestSchool(school, userId);
     save();
@@ -532,7 +532,7 @@ const routes = {
     const token = newSession(u);
     u.lastDay = dateKey();
     save();
-    return { userId: id, token, school: u.school, dept: u.dept, nickname: u.nickname, ranking: u.ranking !== false, schoolStatus: schoolStatus(u.school) };
+    return { userId: id, token, school: u.school, dept: u.dept, nickname: u.nickname, schoolStatus: schoolStatus(u.school) };
   },
 
   //로그아웃: 이 토큰을 무효로
@@ -697,7 +697,7 @@ const routes = {
       const x = d[b.userId];
       if (x) days[date] = { focusSec: x.focusSec, awaySec: x.awaySec || 0, distractions: x.distractions || 0, combos: x.combos || 0, hours: x.hours || new Array(24).fill(0), dhours: x.dhours, subj: x.subj, via: x.via };
     }
-    return { profile: { userId: b.userId, school: u.school, dept: u.dept, nickname: u.nickname, ranking: u.ranking !== false, schoolStatus: schoolStatus(u.school), hasPassword: !!u.pw }, days, todos: u.todos || [], todosAt: u.todosAt || 0, plans: u.plans || [], plansAt: u.plansAt || 0 };
+    return { profile: { userId: b.userId, school: u.school, dept: u.dept, nickname: u.nickname, schoolStatus: schoolStatus(u.school), hasPassword: !!u.pw }, days, todos: u.todos || [], todosAt: u.todosAt || 0, plans: u.plans || [], plansAt: u.plansAt || 0 };
   },
 
   // ----- 학교 등록 요청 관리 (이 PC에서만) -----

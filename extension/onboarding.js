@@ -105,7 +105,7 @@ $('#form').onsubmit = async (e) => {
   if (!$('#age14').checked) return ($('#err').textContent = '만 14세 미만은 쓸 수 없어요.');
   $('#submit').disabled = true;
   $('#submit').textContent = '등록 중…';
-  const settings = { ...st.settings, ranking: true, studyMode: true };
+  const settings = { ...st.settings, studyMode: true };
   let profile;
   try {
     profile = await register({ ...st, settings }, { school, dept, nickname, password, terms: true, agree: true, age14: true });

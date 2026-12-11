@@ -311,7 +311,7 @@ async function loadMe() {
     const sum = (o) => Object.values(o || {}).reduce((a, v) => a + v, 0);
     for (const [date, d] of Object.entries(serverDays)) if (d.subj && sum(d.subj) > sum(subj.log[date])) subj.log[date] = { ...d.subj };
     const p = r.profile;
-    if (p.school !== account.school || p.schoolStatus !== account.schoolStatus || p.dept !== account.dept || p.nickname !== account.nickname || p.ranking !== account.ranking || p.hasPassword !== account.hasPassword) {
+    if (p.school !== account.school || p.schoolStatus !== account.schoolStatus || p.dept !== account.dept || p.nickname !== account.nickname || p.hasPassword !== account.hasPassword) {
       saveAccount({ ...account, ...p });
     }
   } catch (e) {
@@ -366,7 +366,7 @@ function withSubj(days) {
 }
 function dashData() {
   return {
-    ST: { profile: account || GUEST, settings: { goalMin: settings.goalMin, semesterStart: settings.semesterStart, ranking: !!account }, days: withSubj(allDays()) },
+    ST: { profile: account || GUEST, settings: { goalMin: settings.goalMin, semesterStart: settings.semesterStart }, days: withSubj(allDays()) },
     S: { state: stateNow(), comboSec: comboNow() },
     LG,
     LGM,
@@ -855,7 +855,7 @@ function viewJoin() {
     $('#joinBtn').disabled = true;
     try {
       const r = await api('/api/register', { school, dept, nickname, password, terms: true, agree: true, age14: true });
-      saveAccount({ userId: r.userId, token: r.token, school: r.school, schoolStatus: r.schoolStatus, dept, nickname, ranking: true });
+      saveAccount({ userId: r.userId, token: r.token, school: r.school, schoolStatus: r.schoolStatus, dept, nickname });
       history.replaceState(null, '', '#battle');                         //가입 뒤 첫 화면은 대항전
       await boot();
       start();
@@ -884,7 +884,7 @@ function showLogin() {
     $('#lgGo', m).disabled = true;
     try {
       const r = await api('/api/login', { nickname, password });
-      saveAccount({ userId: r.userId, token: r.token, school: r.school, schoolStatus: r.schoolStatus, dept: r.dept, nickname: r.nickname, ranking: r.ranking });
+      saveAccount({ userId: r.userId, token: r.token, school: r.school, schoolStatus: r.schoolStatus, dept: r.dept, nickname: r.nickname });
       modal(null);
       if (view === 'join') history.replaceState(null, '', '#battle');
       await boot();

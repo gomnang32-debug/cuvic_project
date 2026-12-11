@@ -50,8 +50,6 @@ body { background: var(--bg); }
 .dept .t b { font-family: var(--mono); }
 .dept .b { height: 8px; background: var(--soft); border-radius: 4px; overflow: hidden; }
 .dept .b i { display: block; height: 8px; border-radius: 4px; }
-.legend { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 14px; color: var(--ink2); }
-.legend span { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin-right: 8px; }
 .campus { background: #C7C9FF; border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 8px; }
 :root[data-theme="dark"] .campus { background: #2B2E4A; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .campus { background: #2B2E4A; } }

@@ -572,7 +572,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
           if (changed) { await persist(); sync().then(persist); }
           return { linked: false };
         }
-        if (!a && p?.token && originOf(ST.settings.serverUrl) === msg.origin) return { account: { ...p, ranking: ST.settings.ranking } };
+        if (!a && p?.token && originOf(ST.settings.serverUrl) === msg.origin) return { account: { ...p } };
         return {};
       }
       case 'siteUnlink': // 사이트에서 로그아웃·계정 삭제: 같은 계정이면 확장 프로그램도 로그아웃 (측정·소속은 그대로, 서버로는 안 보냄)

@@ -3,7 +3,7 @@
 //   없으면 DATA_DIR/db.json 파일에 저장 (내 PC 실행·테스트용)
 //
 // db 모양 (server.js와 같음)
-//   users:   { [userId]: { tokenHash, school, dept, nickname, ranking, createdAt } }
+//   users:   { [userId]: { tokenHash, school, dept, nickname, createdAt } }
 //   days:    { [date]: { [userId]: 하루 기록 } }
 //   events:  { [date]: [소식…] }
 //   ranks:   { [date]: { [학교]: 순위 } }
