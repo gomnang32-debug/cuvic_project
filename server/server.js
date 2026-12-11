@@ -653,6 +653,16 @@ const routes = {
     save();
     return { ok: true };
   },
+  //D-day (3개까지). 최신으로 바꾼 쪽이 이김
+  'POST /api/ddays': (b) => {
+    const u = auth(b);
+    if (!u) return [401, { error: 'auth' }];
+    if (!Array.isArray(b.ddays)) return [400, { error: 'bad' }];
+    u.ddays = b.ddays.slice(0, 3).map((x) => ({ name: clean(x?.name, 12) || '시험', date: /^\d{4}-\d{2}-\d{2}$/.test(x?.date) ? x.date : '' })).filter((x) => x.date);
+    u.ddaysAt = Math.min(Date.now(), Number(b.at) || Date.now());
+    save();
+    return { ok: true };
+  },
   //공부 달력 일정 (시험·과제 등). 최신으로 바꾼 쪽이 이김
   'POST /api/plans': (b) => {
     const u = auth(b);
@@ -697,7 +707,7 @@ const routes = {
       const x = d[b.userId];
       if (x) days[date] = { focusSec: x.focusSec, awaySec: x.awaySec || 0, distractions: x.distractions || 0, combos: x.combos || 0, hours: x.hours || new Array(24).fill(0), dhours: x.dhours, subj: x.subj, via: x.via };
     }
-    return { profile: { userId: b.userId, school: u.school, dept: u.dept, nickname: u.nickname, schoolStatus: schoolStatus(u.school), hasPassword: !!u.pw }, days, todos: u.todos || [], todosAt: u.todosAt || 0, plans: u.plans || [], plansAt: u.plansAt || 0 };
+    return { profile: { userId: b.userId, school: u.school, dept: u.dept, nickname: u.nickname, schoolStatus: schoolStatus(u.school), hasPassword: !!u.pw }, days, todos: u.todos || [], todosAt: u.todosAt || 0, plans: u.plans || [], plansAt: u.plansAt || 0, ddays: u.ddays || [], ddaysAt: u.ddaysAt || 0 };
   },
 
   // ----- 학교 등록 요청 관리 (이 PC에서만) -----

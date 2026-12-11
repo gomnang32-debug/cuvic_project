@@ -16,21 +16,35 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
-const K = { account: 'build-account', settings: 'build-web-settings', days: 'build-web-days', timer: 'build-timer', todos: 'build-todos', subj: 'build-subjects', plans: 'build-plans' };
+const K = { account: 'build-account', settings: 'build-web-settings', days: 'build-web-days', timer: 'build-timer', todos: 'build-todos', subj: 'build-subjects', plans: 'build-plans', ddays: 'build-ddays' };
 const COMBO = 1500;
 const AWAY_COUNT = 30; // 30초 넘게 비우면 이탈 1회
 const GOAL_HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12];                    //하루 목표 고르기 (공부하기·설정 화면 같은 목록)
 const emptyDay = () => ({ focusSec: 0, awaySec: 0, hours: new Array(24).fill(0), dhours: new Array(24).fill(0), distractions: 0, combos: 0 });
 
 let account = LS.get(K.account, null);
+//계정마다 따로 두는 것: 기록·타이머·할 일·일정·과목·D-day (같은 브라우저에서 다른 계정으로 로그인해도 섞이지 않게)
+const OWN = ['days', 'timer', 'todos', 'subj', 'plans', 'ddays'];
+const ownerOf = (a) => (a ? a.userId : 'guest');
+const own = (k) => `${K[k]}:${ownerOf(account)}`;                         //예: build-todos:<userId> / build-todos:guest
+(function migrateShared() {                                               //예전 버전: 계정 구분 없이 저장한 것을 지금 주인에게 옮김
+  for (const k of OWN) {
+    for (const suf of ['', '-at']) {
+      const old = K[k] && LS.get(K[k] + suf, undefined);
+      if (old === undefined) continue;
+      if (LS.get(own(k) + suf, undefined) === undefined) LS.set(own(k) + suf, old);
+      LS.del(K[k] + suf);
+    }
+  }
+})();
 let settings = { goalMin: 240, checkMin: 60, semesterStart: defaultSemesterStart(), ...LS.get(K.settings, {}) };
 if (!settings.v) { settings.checkMin = 60; settings.v = 2; LS.set(K.settings, settings); }  //예전 기본값(25분)으로 저장된 브라우저도 1시간으로
-let localDays = LS.get(K.days, {});
+let localDays = LS.get(own('days'), {});
 let serverDays = {};
 let LG = null;                                                           //하루 리그
 let LGM = null;                                                          //한 달 리그
 let ext = { present: false, status: null, at: 0 };
-let timer = { running: false, comboSec: 0, ...LS.get(K.timer, {}), lastTs: Date.now(), lastInput: Date.now(), awaySince: null, checking: false, recent: [] };
+let timer = { running: false, comboSec: 0, ...LS.get(own('timer'), {}), lastTs: Date.now(), lastInput: Date.now(), awaySince: null, checking: false, recent: [] };
 
 // ---------- 공통 ----------
 function toast(t, ms = 2400) {
@@ -53,12 +67,40 @@ function modal(html) {
   m.hidden = false;
   return m;
 }
-function saveAccount(a) { account = a; a ? LS.set(K.account, a) : LS.del(K.account); if (a) postExt('hello', { account }); }  //로그아웃 땐 확장 프로그램에 계정을 다시 달라고 하지 않음
+function saveAccount(a) {
+  const changed = ownerOf(account) !== ownerOf(a);
+  account = a; a ? LS.set(K.account, a) : LS.del(K.account);
+  if (changed) loadOwn();                                                 //다른 계정(또는 게스트)으로 바뀌면 그 계정의 기록으로
+  if (a) postExt('hello', { account });
+}  //로그아웃 땐 확장 프로그램에 계정을 다시 달라고 하지 않음
+/** 지금 계정(또는 게스트)의 기록·할 일·일정·과목·D-day를 다시 읽음 */
+function loadOwn() {
+  localDays = LS.get(own('days'), {});
+  if (moveGuestTo.just) { moveGuestTo.just = false; saveTimer(); }       //가입: 게스트 때 돌던 타이머를 그대로 이어 감
+  else timer = { ...timer, running: false, comboSec: 0, base: undefined, ...LS.get(own('timer'), {}), running: false };
+  subj = { list: [], current: '', log: {}, ...LS.get(own('subj'), {}) };
+  todos = LS.get(own('todos'), []).filter((t) => !t.done || t.doneDate === dateKey());
+  todosAt = LS.get(own('todos') + '-at', 0);
+  plans = LS.get(own('plans'), []);
+  plansAt = LS.get(own('plans') + '-at', 0);
+  dday = LS.get(own('ddays'), []);
+  ddayAt = LS.get(own('ddays') + '-at', 0);
+}
+/** 게스트로 쓰던 것을 막 가입한 계정으로 옮김 (가입할 때만) */
+function moveGuestTo(a) {
+  for (const k of OWN) for (const suf of ['', '-at']) {
+    const v = LS.get(`${K[k]}:guest${suf}`, undefined);
+    if (v === undefined) continue;
+    LS.set(`${K[k]}:${a.userId}${suf}`, v);
+    LS.del(`${K[k]}:guest${suf}`);
+  }
+  moveGuestTo.just = true;
+}  //로그아웃 땐 확장 프로그램에 계정을 다시 달라고 하지 않음
 function saveSettings() { LS.set(K.settings, settings); }
-const saveDays = () => { LS.set(K.days, localDays); LS.set(K.subj, subj); };
+const saveDays = () => { LS.set(own('days'), localDays); LS.set(own('subj'), subj); };
 
 //과목별 공부 시간: 고른 과목에 공부 시간을 더함 (log: 날짜 → 과목 → 초)
-let subj = { list: [], current: '', log: {}, ...LS.get(K.subj, {}) };
+let subj = { list: [], current: '', log: {}, ...LS.get(own('subj'), {}) };
 function addSubj(date, sec) {
   if (!subj.current || !(sec > 0)) return;
   const d = (subj.log[date] ||= {});
@@ -70,7 +112,7 @@ function takeSubj(date, sec) {                                             //자
   d[subj.current] = Math.max(0, d[subj.current] - sec);
 }
 let extSeen = { date: '', sec: 0 };                                       //확장 프로그램 모드: 지난번 본 오늘 공부 시간
-const saveTimer = () => LS.set(K.timer, { running: timer.running, comboSec: timer.comboSec, base: timer.base });
+const saveTimer = () => LS.set(own('timer'), { running: timer.running, comboSec: timer.comboSec, base: timer.base });
 
 // ---------- 확장 프로그램 연결 ----------
 function postExt(type, data = {}) { window.postMessage({ source: 'build-site', type, ...data }, location.origin); }
@@ -300,13 +342,18 @@ async function loadMe() {
     serverDays = r.days || {};
     //할 일: 서버 쪽이 더 최근에 바뀌었으면 받아옴, 이 브라우저가 더 최근이면 올림
     if (Array.isArray(r.todos) && (r.todosAt || 0) > todosAt) {
-      todos = r.todos; todosAt = r.todosAt; LS.set(K.todos, todos); LS.set(K.todos + '-at', todosAt);
+      todos = r.todos; todosAt = r.todosAt; LS.set(own('todos'), todos); LS.set(own('todos') + '-at', todosAt);
       if (view === 'study') renderTodos();
     } else if (todosAt > (r.todosAt || 0)) sendTodos();
     //달력 일정도 같은 방식
     if (Array.isArray(r.plans) && (r.plansAt || 0) > plansAt) {
-      plans = r.plans; plansAt = r.plansAt; LS.set(K.plans, plans); LS.set(K.plans + '-at', plansAt);
+      plans = r.plans; plansAt = r.plansAt; LS.set(own('plans'), plans); LS.set(own('plans') + '-at', plansAt);
     } else if (plansAt > (r.plansAt || 0)) sendPlans();
+    //D-day도 같은 방식
+    if (Array.isArray(r.ddays) && (r.ddaysAt || 0) > ddayAt) {
+      dday = r.ddays; ddayAt = r.ddaysAt; LS.set(own('ddays'), dday); LS.set(own('ddays') + '-at', ddayAt);
+      if (view === 'study') renderDdays();
+    } else if (ddayAt > (r.ddaysAt || 0)) sendDdays();
     //다른 컴퓨터에서 쌓은 과목 기록 받아오기 (이 브라우저 기록이 더 적은 날만)
     const sum = (o) => Object.values(o || {}).reduce((a, v) => a + v, 0);
     for (const [date, d] of Object.entries(serverDays)) if (d.subj && sum(d.subj) > sum(subj.log[date])) subj.log[date] = { ...d.subj };
@@ -476,9 +523,23 @@ function editSubjects() {
 
 //D-day: 시험 날짜까지 남은 날 (가까운 것부터 3개까지, 지난 날짜는 저절로 빠짐)
 const dayNum = (k) => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / 86400000;
+let dday = LS.get(own('ddays'), []);
+let ddayAt = LS.get(own('ddays') + '-at', 0);
+if (settings.dday) { if (!dday.length) { dday = settings.dday; ddayAt = Date.now(); LS.set(own('ddays'), dday); LS.set(own('ddays') + '-at', ddayAt); } delete settings.dday; saveSettings(); } //예전엔 브라우저 설정에 있었음
+function saveDdays() {
+  ddayAt = Date.now();
+  LS.set(own('ddays'), dday);
+  LS.set(own('ddays') + '-at', ddayAt);
+  clearTimeout(saveDdays.t);
+  saveDdays.t = setTimeout(sendDdays, 800);
+}
+async function sendDdays() {
+  if (!account) return;
+  try { await api('/api/ddays', { userId: account.userId, token: account.token, ddays: dday, at: ddayAt }); } catch {}
+}
 function ddays() {
   const t = dayNum(dateKey());
-  return (settings.dday || []).filter((x) => dayNum(x.date) >= t).sort((a, b) => a.date.localeCompare(b.date));
+  return (dday || []).filter((x) => dayNum(x.date) >= t).sort((a, b) => a.date.localeCompare(b.date));
 }
 function renderDdays() {
   const box = $('#ddays');
@@ -501,12 +562,12 @@ function editDdays() {
       const name = $('#ddName', m).value.replace(/[<>]/g, '').trim() || '시험';
       const date = $('#ddDate', m).value;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return toast('날짜를 골라 주세요');
-      settings.dday = [...ddays(), { name, date }].slice(-3);
-      saveSettings(); m.querySelector('.card').innerHTML = draw(); bind();
+      dday = [...ddays(), { name, date }].slice(-3);
+      saveDdays(); m.querySelector('.card').innerHTML = draw(); bind();
     };
     $$('[data-ddel]', m).forEach((b) => (b.onclick = () => {
-      settings.dday = ddays().filter((x) => `${x.name}|${x.date}` !== b.dataset.ddel);
-      saveSettings(); m.querySelector('.card').innerHTML = draw(); bind();
+      dday = ddays().filter((x) => `${x.name}|${x.date}` !== b.dataset.ddel);
+      saveDdays(); m.querySelector('.card').innerHTML = draw(); bind();
     }));
     $('#ddDone', m).onclick = () => { modal(null); renderDdays(); };
   };
@@ -514,12 +575,12 @@ function editDdays() {
 }
 
 //공부 달력 일정 (시험·과제·일정). 이 브라우저에 저장하고 가입했으면 서버와 맞춤
-let plans = LS.get(K.plans, []);
-let plansAt = LS.get(K.plans + '-at', 0);
+let plans = LS.get(own('plans'), []);
+let plansAt = LS.get(own('plans') + '-at', 0);
 function savePlans() {
   plansAt = Date.now();
-  LS.set(K.plans, plans);
-  LS.set(K.plans + '-at', plansAt);
+  LS.set(own('plans'), plans);
+  LS.set(own('plans') + '-at', plansAt);
   clearTimeout(savePlans.t);
   savePlans.t = setTimeout(sendPlans, 800);
   if (view === 'me') { dash.setData(dashData()); dash.render(view); }
@@ -572,12 +633,12 @@ function editPlan(date) {
 }
 
 //오늘 할 일 체크리스트 (이 브라우저에 저장, 어제 끝낸 일은 다음 날 자동으로 정리)
-let todos = LS.get(K.todos, []).filter((t) => !t.done || t.doneDate === dateKey());
-let todosAt = LS.get(K.todos + '-at', 0);                                  //마지막으로 바꾼 시각 (서버와 비교해 최신 쪽을 씀)
+let todos = LS.get(own('todos'), []).filter((t) => !t.done || t.doneDate === dateKey());
+let todosAt = LS.get(own('todos') + '-at', 0);                                  //마지막으로 바꾼 시각 (서버와 비교해 최신 쪽을 씀)
 function saveTodos() {
   todosAt = Date.now();
-  LS.set(K.todos, todos);
-  LS.set(K.todos + '-at', todosAt);
+  LS.set(own('todos'), todos);
+  LS.set(own('todos') + '-at', todosAt);
   clearTimeout(saveTodos.t);
   saveTodos.t = setTimeout(sendTodos, 800);                                 //연달아 바꾸면 한 번에 보냄
 }
@@ -855,6 +916,7 @@ function viewJoin() {
     $('#joinBtn').disabled = true;
     try {
       const r = await api('/api/register', { school, dept, nickname, password, terms: true, agree: true, age14: true });
+      moveGuestTo(r);                                                     //게스트로 쓰던 할 일·일정·D-day·기록은 새 계정으로 이어 감
       saveAccount({ userId: r.userId, token: r.token, school: r.school, schoolStatus: r.schoolStatus, dept, nickname });
       history.replaceState(null, '', '#battle');                         //가입 뒤 첫 화면은 대항전
       await boot();
@@ -955,7 +1017,7 @@ function viewSettings() {
     $('#wipe').onclick = () => {
       if (!confirm('이 브라우저의 공부 기록을 모두 지울까요? 되돌릴 수 없어요.')) return;
       timer.running = false; timer.comboSec = 0; saveTimer();
-      localDays = {}; LS.del(K.days);
+      localDays = {}; LS.del(own('days'));
       toast('이 브라우저의 기록을 지웠어요');
       render();
     };
@@ -991,7 +1053,8 @@ function viewSettings() {
   $('#del').onclick = async () => {
     if (!confirm('계정과 서버 기록을 모두 지울까요? 되돌릴 수 없어요.')) return;
     try { await api('/api/delete', { userId: account.userId, token: account.token }); } catch {}
-    LS.del(K.days); LS.del(K.timer); localDays = {}; timer.running = false;
+    for (const k of OWN) { LS.del(own(k)); LS.del(own(k) + '-at'); }     //이 계정의 브라우저 기록도 지움
+    localDays = {}; timer.running = false;
     logout();
   };
 }

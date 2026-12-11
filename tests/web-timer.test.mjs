@@ -41,10 +41,15 @@ async function openAndJoin(nick = '테스트' + Math.random().toString(36).slice
   await page.waitForFunction(() => document.querySelector('#go')?.textContent === '공부 멈추기');
   return page;
 }
-const days = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('build-web-days') || '{}'));
+//브라우저 기록은 계정마다 따로: 'build-web-days:<userId>' (게스트는 ':guest')
+const ownKey = (base) => `${base}:${(JSON.parse(localStorage.getItem('build-account') || 'null') || { userId: 'guest' }).userId}`;
+const days = (page) => page.evaluate((f) => JSON.parse(localStorage.getItem(new Function('base', `return (${f})(base)`)('build-web-days')) || '{}'), ownKey.toString());
+//테스트 중에 자정을 넘기면(밤 11시 반 이후에 돌리면) 기록이 이틀로 나뉘므로 날짜별 값을 더함
 const todayOf = async (page) => {
-  const all = await days(page);
-  return Object.values(all)[0] || { focusSec: 0, distractions: 0 };
+  const all = Object.values(await days(page));
+  if (!all.length) return { focusSec: 0, distractions: 0 };
+  const sum = (k) => all.reduce((a, d) => a + (d[k] || 0), 0);
+  return { ...all[0], focusSec: sum('focusSec'), awaySec: sum('awaySec'), distractions: sum('distractions') };
 };
 /** 탭을 벗어남 / 돌아옴 흉내 */
 const leave = (page) => page.evaluate(() => { window.__focus = false; window.dispatchEvent(new Event('blur')); });
@@ -330,7 +335,7 @@ test('공부하기: 오늘 할 일 추가·체크·지우기, 새로고침해도
   await page.click('.todo-list li:last-child .todo-del');
   assert.equal(await page.locator('.todo-list li').count(), 1);
   //어제 끝낸 일은 정리, 못 끝낸 일은 남음
-  await page.evaluate(() => localStorage.setItem('build-todos', JSON.stringify([{ id: 'a', text: '어제 끝냄', done: true, doneDate: '2000-01-01' }, { id: 'b', text: '아직 남음', done: false }])));
+  await page.evaluate((f) => localStorage.setItem(new Function('base', `return (${f})(base)`)('build-todos'), JSON.stringify([{ id: 'a', text: '어제 끝냄', done: true, doneDate: '2000-01-01' }, { id: 'b', text: '아직 남음', done: false }])), ownKey.toString());
   await page.reload();
   await page.waitForSelector('.todo-list li');
   assert.deepEqual(await page.locator('.todo-list li span').allTextContents(), ['아직 남음']);
@@ -346,7 +351,7 @@ test('과목별 타이머: 과목을 고르고 공부하면 그 과목에 쌓이
   await page.clock.runFor(70_000);
   await page.click('[data-subj="확통"]');
   await page.clock.runFor(130_000);
-  const log = await page.evaluate(() => JSON.parse(localStorage.getItem('build-subjects')).log);
+  const log = await page.evaluate((f) => JSON.parse(localStorage.getItem(new Function('base', `return (${f})(base)`)('build-subjects'))).log, ownKey.toString());
   const t = Object.values(log)[0];
   assert.ok(t['자료구조'] >= 60 && t['자료구조'] < 80, `자료구조 ${t['자료구조']}`);
   assert.ok(t['확통'] >= 120, `확통 ${t['확통']}`);
@@ -460,5 +465,82 @@ test('법: 하단에 대학과 관계없음 안내와 약관 링크, 이용약�
   assert.ok(!t.includes('{{'), '약관에 채워지지 않은 자리가 남음');
   const f = await fetch(srv.url + '/fonts/fonts.css');
   assert.equal(f.status, 200);
+  await page.close();
+});
+
+test('계정마다 따로: 같은 브라우저에서 다른 계정으로 로그인하면 앞 계정의 할 일·일정·D-day가 안 보이고, 그 계정 서버에도 안 들어감', async () => {
+  const A = '계정A' + Math.random().toString(36).slice(2, 5), B = '계정B' + Math.random().toString(36).slice(2, 5);
+  //B를 먼저 만들어 둠 (다른 브라우저에서)
+  const ctx = await browser.newContext();
+  const pb = await ctx.newPage();
+  await pb.goto(srv.url + '/#join');
+  await pb.fill('#school', '충북대'); await pb.press('#school', 'Tab');
+  await pb.fill('#nick', B); await pb.fill('#pw', '1234');
+  await pb.check('#terms'); await pb.check('#agree'); await pb.check('#age14');
+  await pb.click('#joinBtn');
+  await pb.waitForSelector('#logoutTop:not([hidden])');
+  await ctx.close();
+  //이 브라우저에서 A로 가입하고 할 일·D-day·일정을 넣음
+  const page = await openAndJoin(A);
+  await page.fill('#todoIn', 'A의 할 일'); await page.press('#todoIn', 'Enter');
+  await page.click('#ddays [data-dd]');
+  await page.fill('#ddName', 'A시험'); await page.fill('#ddDate', '2099-01-05'); await page.click('#ddForm button');
+  await page.click('#ddDone');
+  await page.evaluate(() => {
+    const k = 'build-plans:' + JSON.parse(localStorage.getItem('build-account')).userId;
+    localStorage.setItem(k, JSON.stringify([{ id: 'p1', date: '2099-01-03', title: 'A일정', kind: 'exam' }]));
+    localStorage.setItem(k + '-at', String(Date.now()));
+  });
+  await page.clock.runFor(2000); await page.waitForTimeout(400);
+  //로그아웃 → B로 로그인
+  page.on('dialog', (d) => d.accept());
+  await page.click('#logoutTop');
+  await page.waitForSelector('#joinTop:not([hidden])');
+  await page.evaluate(() => (location.hash = '#join'));
+  await page.click('#loginBtn');
+  await page.fill('#lgName', B); await page.fill('#lgPw', '1234'); await page.click('#lgGo');
+  await page.waitForSelector('#logoutTop:not([hidden])');
+  await page.evaluate(() => (location.hash = '#study'));
+  await page.waitForSelector('#todo');
+  await page.clock.runFor(2000); await page.waitForTimeout(400);
+  assert.equal(await page.locator('.todo-list li').count(), 0, 'B 계정에 A의 할 일이 보임');
+  assert.ok(!/A시험/.test(await page.textContent('#ddays')), 'B 계정에 A의 D-day가 보임');
+  //B의 서버 기록에도 A의 것이 들어가지 않음
+  const acc = await page.evaluate(() => JSON.parse(localStorage.getItem('build-account')));
+  const me = await (await fetch(srv.url + '/api/me', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userId: acc.userId, token: acc.token }) })).json();
+  assert.equal(me.todos.length, 0); assert.equal(me.plans.length, 0); assert.equal(me.ddays.length, 0);
+  //다시 A로 로그인하면 A의 것이 그대로
+  await page.click('#logoutTop');
+  await page.waitForSelector('#joinTop:not([hidden])');
+  await page.evaluate(() => (location.hash = '#join'));
+  await page.click('#loginBtn');
+  await page.fill('#lgName', A); await page.fill('#lgPw', '1234'); await page.click('#lgGo');
+  await page.waitForSelector('#logoutTop:not([hidden])');
+  await page.evaluate(() => (location.hash = '#study'));
+  await page.waitForSelector('.todo-list li');
+  assert.deepEqual(await page.locator('.todo-list li span').allTextContents(), ['A의 할 일']);
+  assert.match(await page.textContent('#ddays'), /A시험/);
+  await page.close();
+});
+
+test('계정마다 따로: 게스트로 넣은 할 일은 가입하면 새 계정으로 이어지고, 예전 버전의 공용 저장은 지금 계정으로 옮겨짐', async () => {
+  const page = await browser.newPage();
+  await page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('build-todos', JSON.stringify([{ id: 'o', text: '예전 할 일', done: false }])); localStorage.setItem('build-web-settings', JSON.stringify({ v: 2, dday: [{ name: '예전시험', date: '2099-02-01' }] })); } });
+  await page.goto(srv.url + '/#study');
+  await page.waitForSelector('.todo-list li');
+  assert.deepEqual(await page.locator('.todo-list li span').allTextContents(), ['예전 할 일'], '예전 공용 저장이 게스트로 옮겨지지 않음');
+  assert.match(await page.textContent('#ddays'), /예전시험/);
+  assert.equal(await page.evaluate(() => localStorage.getItem('build-todos')), null, '예전 키가 남아 있음');
+  //가입하면 게스트 것이 새 계정으로
+  await page.evaluate(() => (location.hash = '#join'));
+  await page.fill('#school', '충북대'); await page.press('#school', 'Tab');
+  await page.fill('#nick', '게스트이동' + Math.random().toString(36).slice(2, 5)); await page.fill('#pw', '1234');
+  await page.check('#terms'); await page.check('#agree'); await page.check('#age14');
+  await page.click('#joinBtn');
+  await page.waitForSelector('#logoutTop:not([hidden])');
+  await page.evaluate(() => (location.hash = '#study'));
+  await page.waitForSelector('.todo-list li');
+  assert.deepEqual(await page.locator('.todo-list li span').allTextContents(), ['예전 할 일']);
+  assert.match(await page.textContent('#ddays'), /예전시험/);
   await page.close();
 });
