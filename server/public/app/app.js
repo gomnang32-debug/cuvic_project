@@ -403,8 +403,8 @@ function updateStudy(force) {
   $('#go').classList.toggle('stop', on);
   $('#modeNote').innerHTML = linked ? '<span class="badge"><span class="dot live" style="width:8px;height:8px;background:var(--live);color:var(--live)"></span>확장 프로그램으로 자동 판별 중</span>' : '';
   $('#how').innerHTML = linked
-    ? '<b>확장 프로그램이 자동으로 재는 중이에요.</b> 인강·LMS·백준·노션처럼 공부로 판별된 탭에 있는 시간만 더하고, 딴짓 탭은 빼요. 이 사이트는 닫아 둬도 돼요.'
-    : `<b>이 탭을 열어 둔 채로 공부하세요.</b> 다른 탭이나 프로그램으로 넘어가면 시간이 멈추고, ${AWAY_COUNT}초 넘게 비우면 이탈 1회예요. 책으로 공부할 땐 그냥 켜 두면 되고, ${settings.checkMin < 60 ? settings.checkMin + '분' : settings.checkMin / 60 + '시간'} 동안 입력이 없으면 "공부 중인가요?"를 물어봐요.`;
+    ? '<b>확장 프로그램이 자동으로 재는 중이에요.</b> 인강·LMS·백준·노션처럼 공부로 판별된 탭에 있는 시간만 더하고 딴짓 탭은 빼요. 이 사이트는 닫아 둬도 돼요.'
+    : `<b>이 탭을 열어 둔 채로 공부하세요.</b> 다른 탭이나 프로그램으로 넘어가면 시간이 멈추고 ${AWAY_COUNT}초 넘게 비우면 이탈 1회예요. 책으로 공부할 땐 그냥 켜 두면 돼요. ${settings.checkMin < 60 ? settings.checkMin + '분' : settings.checkMin / 60 + '시간'} 동안 입력이 없으면 "공부 중인가요?"를 물어봐요.`;
   const tab = linked && ext.status.tab;
   $('#extTab').innerHTML = tab && on ? `<div class="tabnow"><span class="lbl">지금 탭</span><span class="ttl">${esc(tab.title || '브라우저')}</span><span class="tag">${esc(tab.source || tab.label || '')}</span></div>` : '';
 
@@ -495,7 +495,7 @@ function schoolPicker(root, initial = '') {
     const v = box.value.trim();
     const hit = resolveSchool(v);
     if (hit) { hint.className = 'hint ok-hint'; hint.textContent = `✓ ${hit}`; }
-    else if (st.requested && st.requested === v) { hint.className = 'hint pend-hint'; hint.textContent = '목록에 없는 학교예요. 등록 요청으로 시작하고, 승인되면 학교 대항전 점수에 더해져요.'; }
+    else if (st.requested && st.requested === v) { hint.className = 'hint pend-hint'; hint.textContent = '목록에 없는 학교예요. 등록 요청으로 시작하고 승인되면 학교 대항전 점수에 더해져요.'; }
     else { hint.className = 'hint'; hint.textContent = ''; }
   };
   const open = (show) => { list.hidden = !show; box.setAttribute('aria-expanded', String(show)); };
@@ -659,7 +659,7 @@ function viewSettings() {
     </section>
     <section class="card sec">
       <h2>확장 프로그램 (선택)</h2>
-      <div class="row"><div><b>${extLinked() ? '연결됨 · 탭 자동 판별 중' : ext.present ? (account ? '설치됨 · 다른 계정과 연결' : '설치됨 · 가입하면 연결돼요') : '설치 안 됨'}</b><span class="hint">설치하면 다른 탭에서 하는 공부도 자동으로 판별해서 잽니다. 이 사이트를 열면 같은 계정으로 자동 연결돼요.</span></div>${extLinked() ? '' : ext.present ? (account ? '<button class="btn line" id="linkExt2">이 계정으로 연결</button>' : '') : '<button class="btn line" id="howExt2">설치 방법</button>'}</div>
+      <div class="row"><div><b>${extLinked() ? '연결됨 · 탭 자동 판별 중' : ext.present ? (account ? '설치됨 · 다른 계정과 연결' : '설치됨 · 가입하면 연결돼요') : '설치 안 됨'}</b><span class="hint">설치하면 다른 탭에서 하는 공부도 자동으로 판별해서 재요. 이 사이트를 열면 같은 계정으로 자동 연결돼요.</span></div>${extLinked() ? '' : ext.present ? (account ? '<button class="btn line" id="linkExt2">이 계정으로 연결</button>' : '') : '<button class="btn line" id="howExt2">설치 방법</button>'}</div>
     </section>
     ${account ? `<section class="card sec">
       <h2>비밀번호</h2>

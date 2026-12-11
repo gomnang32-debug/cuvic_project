@@ -295,7 +295,7 @@ export function createDash(opts) {
     <div class="panel">
       <div class="ph"><h2>점수 규칙</h2></div>
       <div class="rules">
-        <div><b>1분 = 1점</b>공부 탭에 머문 공부 1분이 우리 학교 1점이 돼요.</div>
+        <div><b>1분 = 1점</b>공부 탭에 머문 1분이 우리 학교 1점이 돼요.</div>
         <div><b>+5 콤보</b>딴짓 없이 25분 연속 공부할 때마다 보너스 5점.</div>
         <div><b>0점</b>딴짓·자리 비움·브라우저 밖 시간은 점수가 없어요.</div>
         <div><b>0시 리셋</b>매일 새 판. 총점과 1인 평균 순위를 함께 봐요.</div>
