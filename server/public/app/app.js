@@ -470,7 +470,7 @@ function renderDdays() {
 function editDdays() {
   const draw = () => `<h2>D-day</h2>
     <form class="dd-form" id="ddForm"><input class="input" id="ddName" maxlength="12" placeholder="예: 기말고사" aria-label="이름" autocomplete="off"><input class="input" type="date" id="ddDate" aria-label="날짜" min="${dateKey()}"><button class="btn line" type="submit">추가</button></form>
-    <ul class="todo-list">${ddays().map((x) => `<li><span style="flex:1;padding:10px 0;font-size:16px">${esc(x.name)} · ${x.date.slice(5).replace('-', '월 ')}일</span><button type="button" class="todo-del" data-ddel="${x.name}|${x.date}" aria-label="${esc(x.name)} 지우기">×</button></li>`).join('')}</ul>
+    <ul class="todo-list">${ddays().map((x) => `<li><span style="flex:1;padding:10px 0;font-size:16px">${esc(x.name)} · ${x.date.slice(5).replace('-', '월 ')}일</span><button type="button" class="todo-del" data-ddel="${esc(x.name)}|${x.date}" aria-label="${esc(x.name)} 지우기">×</button></li>`).join('')}</ul>
     <button class="btn go" id="ddDone" style="margin-top:12px">완료</button>`;
   const m = modal(draw());
   const bind = () => {

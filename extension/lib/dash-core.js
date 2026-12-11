@@ -195,7 +195,7 @@ export function createDash(opts) {
         <div class="ph"><h2>요일별 공부 시간</h2>
           <div class="wknav"><button data-wk="-1" aria-label="이전 주" ${weekOff <= minOff ? 'disabled' : ''}>‹</button><span>${gLabel} · ${md(gStart)} – ${md(gEnd)} · ${gHours.toFixed(1)}시간</span><button data-wk="1" aria-label="다음 주" ${weekOff >= 0 ? 'disabled' : ''}>›</button></div></div>
         <div class="bars">${bars}<div class="goal-line" style="bottom:${goalY}px"><span>목표 ${ST.settings.goalMin / 60}h</span></div></div>
-        <div class="days">${DOW.map((d, i) => `<span style="font-weight:${i === todayIdx ? 700 : 400}">${d}${i === todayIdx ? ' (오늘)' : ''}</span>`).join('')}</div>
+        <div class="days">${DOW.map((d, i) => `<span style="font-weight:${i === todayIdx ? 700 : 400}">${d}${i === todayIdx ? '<span class="today-tag"> (오늘)</span>' : ''}</span>`).join('')}</div>
         <div class="dlabel"><span>요일별 이탈</span><span class="sub">${gLabel} ${gDist}회</span></div>
         <div class="dbars">${distBars}</div>
         <div style="margin-top:28px;font-size:15px;font-weight:700">시간대별 · ${gLabel} 합계</div>

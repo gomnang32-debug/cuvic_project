@@ -204,3 +204,10 @@ body { background: var(--bg); }
 .subj-bars .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .subj-bars .b { height: 12px; border-radius: 6px; background: var(--soft); overflow: hidden; }
 .subj-bars .b i { display: block; height: 100%; background: var(--yellow); border-radius: 6px; }
+
+/*휴대폰: 학교 순위는 막대를 빼고 이름 자리를 넓힘*/
+@media (max-width: 640px) {
+  .board .rk { grid-template-columns: 28px minmax(0, 1fr) auto 76px; gap: 8px; padding: 10px 6px; }
+  .board .rk .bw { display: none; }
+  .days .today-tag { display: none; }
+}

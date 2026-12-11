@@ -32,7 +32,7 @@ const MIN_ACCOUNT_AGE = Number(process.env.MIN_ACCOUNT_AGE_HOURS || 0) * 3600 * 
 //개인정보 보관
 const RETENTION_DAYS = Number(process.env.RETENTION_DAYS || 365);           //마지막 이용 후 이 기간이 지나면 계정·기록 자동 삭제
 const EVENT_DAYS = 7;                                                       //실시간 소식(닉네임이 들어감) 보관 일수
-const POLICY_VERSION = '2026-11-21';                                        //개인정보 처리방침 시행일 (바꾸면 privacy.html도 같이)
+const POLICY_VERSION = '2026-12-11';                                        //개인정보 처리방침 시행일 (바꾸면 privacy.html도 같이)
 const PRIVACY_CONTACT = process.env.PRIVACY_CONTACT || '';                  //처리방침에 적을 문의처 (이메일 등)
 const PRIVACY_OWNER = process.env.PRIVACY_OWNER || 'BUILD 대학교 운영자';    //개인정보 보호책임자 이름
 //시드(가짜) 사용자
@@ -597,8 +597,13 @@ function serveFile(res, file) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method === 'OPTIONS') return sendJSON(res, 204, {});
-  const admin = typeof req.headers['x-admin-key'] === 'string' && safeEqual(req.headers['x-admin-key'], ADMIN_PASSWORD);
-  if (url.pathname.startsWith('/api/admin') && !admin) return sendJSON(res, 403, { error: '비밀번호가 맞지 않아요' });
+  let admin = false;
+  if (url.pathname.startsWith('/api/admin')) {
+    const ak = 'a:' + clientIp(req);                                        //관리자 비밀번호: IP 하나당 10번 틀리면 10분 잠금
+    if (locked(ak)) return sendJSON(res, 429, { error: '여러 번 틀려서 10분 동안 잠갔어요' });
+    admin = typeof req.headers['x-admin-key'] === 'string' && safeEqual(req.headers['x-admin-key'], ADMIN_PASSWORD);
+    if (!admin) { failed(ak, 10, 10 * 60 * 1000); return sendJSON(res, 403, { error: '비밀번호가 맞지 않아요' }); }
+  }
   const fn = routes[`${req.method} ${url.pathname}`];
   if (fn) {
     try {
