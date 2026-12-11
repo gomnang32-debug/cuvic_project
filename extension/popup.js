@@ -16,7 +16,7 @@ const BANDS = {
   study: { label: '공부 중', color: 'var(--blue)', bg: 'var(--blue-soft)' },
   pending: { label: '판별 대기', color: 'var(--slate)', bg: 'var(--soft)' },
   distract: { label: '딴짓', color: 'var(--orange)', bg: 'var(--orange-soft)' },
-  away: { label: '자리 비움', color: 'var(--muted)', bg: 'var(--band-away)' },
+  away: { label: '화면 잠김', color: 'var(--muted)', bg: 'var(--band-away)' },
   outside: { label: '브라우저 밖', color: 'var(--muted)', bg: 'var(--band-away)' },
   neutral: { label: '측정 멈춤', color: 'var(--muted)', bg: 'var(--band-gray)' },
   off: { label: '공부 모드 꺼짐', color: 'var(--muted)', bg: 'var(--band-gray)' },
@@ -49,7 +49,7 @@ function verdictOf(s) {
 
 function sourceLabel(s) {
   const t = s.tab;
-  if (s.state === 'away') return `입력 없음 ${s.settings.idleMin}분`;
+  if (s.state === 'away') return '화면 잠김';
   if (!t.domain) return '';
   return t.source || '';
 }

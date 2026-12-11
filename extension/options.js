@@ -85,7 +85,6 @@ $('#addForm').onsubmit = (e) => {
 $$('[data-n]').forEach((b) => (b.onclick = () => setSettings({ notify: { ...ST.settings.notify, [b.dataset.n]: !ST.settings.notify[b.dataset.n] } })));
 
 // ---------- 측정 ----------
-$('#idleMin').onchange = (e) => setSettings({ idleMin: +e.target.value });
 $('#goalMin').onchange = (e) => setSettings({ goalMin: +e.target.value });
 $('#semesterStart').onchange = (e) => e.target.value && setSettings({ semesterStart: e.target.value });
 $('#aiKey').onchange = (e) => { setSettings({ aiKey: e.target.value.trim() }); toast(e.target.value.trim() ? 'AI 판별을 켰어요' : 'AI 판별을 껐어요'); };
@@ -180,7 +179,6 @@ function render() {
   const s = ST.settings;
   renderSites();
   $$('[data-n]').forEach((b) => b.setAttribute('aria-checked', String(!!s.notify[b.dataset.n])));
-  $('#idleMin').value = String(s.idleMin);
   $('#goalMin').value = String(s.goalMin);
   $('#semesterStart').value = s.semesterStart;
   if (document.activeElement !== $('#aiKey')) $('#aiKey').value = s.aiKey;

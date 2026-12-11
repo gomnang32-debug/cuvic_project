@@ -6,7 +6,7 @@ import { aiClassify } from './lib/ai.js';
 import * as api from './lib/api.js';
 import { dateKey, dur, clock, hourOf } from './lib/util.js';
 import { weekReport } from './lib/grade.js';
-import { mergeToday, deduct } from './lib/daysync.js';
+import { mergeToday } from './lib/daysync.js';
 import { ranked, userScore } from './lib/sim.js';
 
 const COMBO_SEC = 25 * 60;
@@ -14,7 +14,6 @@ const DISTRACT_COUNT_SEC = 30; // 30초 넘게 머물면 이탈 1회
 const DISTRACT_ALERT_SEC = 120; // 2분 넘으면 알림
 const ALERT_COOLDOWN = 10 * 60 * 1000;
 const MAX_GAP = 75; // 이보다 긴 공백(절전 등)은 인정하지 않음
-const MEDIA_MAX = 60 * 60 * 1000; // 입력 없이 강의 소리만 나는 상태는 마지막 입력 후 최대 60분까지만 인정
 const AI_CACHE_DAYS = 30; // AI 판별 결과(도메인|제목)는 30일 뒤 지움
 const SITE_PORT_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1):8787$/; // manifest의 기본 사이트 주소
 
@@ -50,17 +49,11 @@ function rt() {
 function stateNow() {
   const r = rt();
   if (!ST.settings.studyMode) return 'off';
-  if (r.idle === 'locked') return 'away';
-  if (r.idle === 'idle' && !mediaKeepsGoing()) return 'away';
+  if (r.idle === 'locked') return 'away';                                  //화면이 잠겼을 때만 멈춤 (입력이 없다고 멈추지는 않음)
   if (!r.focused) return 'outside';
   return r.kind || 'neutral';
 }
 
-/** 입력은 없지만 공부 탭에서 강의 소리가 나는 중이고, 마지막 입력 후 MEDIA_MAX가 안 지났는지 */
-function mediaKeepsGoing(now = Date.now()) {
-  const r = rt();
-  return !!(r.audible && r.kind === 'study' && r.idleFrom && now - r.idleFrom < MEDIA_MAX);
-}
 
 function credit(sec, now) {
   const d = day(dateKey(now));
@@ -123,10 +116,6 @@ function checkAlerts(now, s) {
       { title: '이것도 공부예요' },
     ]);
   }
-  if (s === 'away' && r.idle === 'idle' && r.audible && r.kind === 'study' && !r.mediaCapNotified) {
-    r.mediaCapNotified = true;
-    notify('away', '입력 없이 60분이 지나 측정을 멈췄어요', '강의를 계속 듣고 있다면 키보드나 마우스를 한 번 움직여 주세요.');
-  }
   const goalSec = ST.settings.goalMin * 60;
   if (n.goal && !d.goalNotified && d.focusSec >= goalSec) {
     d.goalNotified = true;
@@ -168,6 +157,7 @@ async function checkIdle() {
   } catch {
     return;
   }
+  if (state === 'idle') state = 'active';                                   //입력이 없어도 공부 중으로 봄 (자리 비움 판정 없음)
   r.idle = state;
   if (state === 'active') {
     r.idleFrom = null;
@@ -397,25 +387,9 @@ chrome.idle.onStateChanged.addListener((state) =>
     const now = Date.now();
     advance(now);
     const r = rt();
-    if (state !== 'active') {
-      // 강의 소리 예외로 재던 중에 화면이 잠긴 경우: 그동안 더한 시간은 이미 인정한 시간이라 되돌리지 않음
-      const wasMedia = r.idle === 'idle' && mediaKeepsGoing(now);
-      r.idleFrom ||= now - ST.settings.idleMin * 60 * 1000; // 마지막 입력 시각
-      const keepMedia = (state === 'idle' && r.audible && r.kind === 'study') || wasMedia;
-      if (!keepMedia) {
-        // 마지막 입력 시각 이후 더한 시간을 되돌림
-        const cutoff = now - ST.settings.idleMin * 60 * 1000;
-        let back = 0;
-        for (const [t, sec, h, k] of r.recent) {
-          const part = Math.min(sec, Math.max(0, (t - cutoff) / 1000));
-          // 뺀 시간은 awaySec으로 따로 남겨서 서버 기록에서도 빠지게 함
-          if (part > 0 && ST.days[k]) back += deduct(ST.days[k], part, h);
-        }
-        r.recent = [];
-        r.lastInputAt = cutoff;
-        r.comboSec = 0;
-        r.awayDeducted = back;
-      }
+    if (state === 'idle') state = 'active';                                 //입력이 없어도 공부 중으로 봄 (화면 잠김만 멈춤)
+    if (state === 'locked') {
+      r.comboSec = 0;                                                       //잠긴 순간부터 멈춤 (지난 시간은 되돌리지 않음)
     } else {
       r.lastInputAt = null;
       r.idleFrom = null;
