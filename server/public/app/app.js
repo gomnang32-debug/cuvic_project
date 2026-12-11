@@ -930,7 +930,6 @@ async function boot() {
 
 dash = createDash({
   root: $('#view'),
-  smashEl: $('#smash'),
   settingsHref: '#settings',
   startLabel: '공부 시작하고 참전하기',
   comboHint: '25분 연속 공부',
@@ -950,6 +949,6 @@ setInterval(sendSubj, 60000);
 setInterval(heartbeat, 30000);
 setInterval(async () => {
   await loadLeague();
-  if (view === 'battle' || view === 'me') { dash.setData(dashData()); dash.render(view); if (view === 'battle') renderMini(); if (account) dash.checkSmash(); }
+  if (view === 'battle' || view === 'me') { dash.setData(dashData()); dash.render(view); if (view === 'battle') renderMini(); }
 }, 6000);
 setInterval(loadMe, 60000);

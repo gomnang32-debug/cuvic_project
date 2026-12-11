@@ -9,7 +9,6 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 let ST = null, S = null, LG = null, LGM = null;
 const dash = createDash({
   root: $('#view'),
-  smashEl: $('#smash'),
   settingsHref: 'options.html#account',
   assetBase: 'assets/campus/',                                          //캠퍼스 그림 (확장 프로그램 안 경로)
   startLabel: '공부 모드 켜고 참전하기',
@@ -48,7 +47,6 @@ function render() {
 async function refresh(withLeague) {
   await loadAll(withLeague);
   render();
-  dash.checkSmash();
 }
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
 await send({ type: 'syncNow' }).catch(() => {});

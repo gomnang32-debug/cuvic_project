@@ -13,7 +13,7 @@ const RAMP = ['var(--soft)', 'var(--h1)', 'var(--h2)', 'var(--h3)', 'var(--h4)']
 export const VIEW_TITLES = { me: '내 기록', battle: '학교 대항전', campus: '내 캠퍼스' };
 
 /**
- * @param {{ root: HTMLElement, smashEl: HTMLElement, settingsHref: string, startLabel: string, comboHint: string, onStart: () => any, onJoin?: () => any, studySlot?: boolean }} opts
+ * @param {{ root: HTMLElement, settingsHref: string, startLabel: string, comboHint: string, onStart: () => any, onJoin?: () => any, studySlot?: boolean }} opts
  * 데이터: ST = { profile, settings: { goalMin, semesterStart, ranking }, days }, S = { state, comboSec }, LG = 리그
  */
 export function createDash(opts) {
@@ -23,8 +23,6 @@ export function createDash(opts) {
   let rankBy = 'score';
   let monthOff = 0;                                                        //내 기록 잔디 달력: 0 = 이번 달
   let weekOff = 0;                                                         //내 기록 요일별 그래프: 0 = 이번 주, -1 = 지난주 …
-  let prevRival = null;
-  let prevMyRank = null;
   let view = 'me';
   /** 지금 화면에 쓸 리그: 대항전에서 '한 달'을 골랐으면 한 달 리그, 나머지는 하루 리그 */
   function pick() {
@@ -240,40 +238,11 @@ export function createDash(opts) {
     const byScore = rankBy === 'score' ? lg : league('score');
     const me = byScore.find((s) => s.me);
     const avgRank = league('avg').find((s) => s.me)?.rank;
-    const rival = me && me.rank > 1 ? byScore[me.rank - 2] : null;
-    const chaser = me ? byScore[me.rank] : null;
     const today = ST.days[dateKey()] || { focusSec: 0, combos: 0 };
     const myPts = isMonth() ? myMonthPts() : userScore(today.focusSec, today.combos);
     const share = me && me.live > 0 ? (myPts / me.live) * 100 : 0;
     const comboPct = Math.min(100, ((S.comboSec || 0) / 1500) * 100);
     const guest = !!ST.profile.guest;                                     //가입 안 한 게스트 (대항전은 구경만)
-
-    // 벽돌: 격차를 24칸으로 나눔. 상대가 바뀌면 다시 쌓음.
-    let wall = '', gapTxt = '', eta = '';
-    if (rival) {
-      const gap = Math.max(0, rival.live - me.live);
-      if (!prevRival || prevRival.name !== rival.name || gap > prevRival.unit * 24) prevRival = { name: rival.name, unit: Math.max(0.1, gap / 24), bricks: 24 };
-      const left = Math.min(24, Math.ceil(gap / prevRival.unit));
-      const falling = prevRival.bricks > left ? prevRival.bricks - left : 0;
-      wall = Array.from({ length: 24 }, (_, i) => {
-        const idx = 23 - i; // 위에서부터 무너짐
-        if (idx >= left + falling) return '<i class="brick gone"></i>';
-        if (idx >= left) return '<i class="brick fall"></i>';
-        return '<i class="brick"></i>';
-      }).join('');
-      prevRival.bricks = left;
-      gapTxt = `<div class="gap">남은 벽 <b>${fmtNum(gap)}</b>점 · 벽돌 1장 ≈ ${prevRival.unit < 10 ? prevRival.unit.toFixed(1) : fmtNum(prevRival.unit)}점</div>`;
-      const close = me.studying - rival.studying; // 분당 점수 차
-      if (close > 0) eta = `<span class="pill">지금 속도면 약 ${dur((gap / close) * 60)} 뒤 추월</span>`;
-      else eta = `<span class="pill warn">지금은 벌어지는 중 · 공부 중인 사람이 ${-close + 1}명 더 필요해요</span>`;
-    } else if (me) {
-      wall = Array.from({ length: 24 }, () => '<i class="brick gone"></i>').join('');
-      gapTxt = `<div class="gap"><b>1위</b> · 위에 부술 벽이 없어요. 자리를 지키세요!</div>`;
-    }
-    if (chaser) {
-      const lead = me.live - chaser.live;
-      eta += `<span class="pill gray">아래 ${esc(chaser.name)}와 ${fmtNum(lead)}점 차</span>`;
-    }
 
     const shown = lg.slice(0, 15);
     const meRow = lg.find((s) => s.me);
@@ -315,19 +284,10 @@ export function createDash(opts) {
     </div>
     ${opts.studySlot ? '<div id="studySlot"></div>' : ''}
 
-    ${me ? `<div class="panel" style="margin-bottom:16px">
-      <div class="ph"><h2>${rival ? '다음에 부술 벽' : me ? '정상 방어전' : '학교 대항전'}</h2>${onlineBadge()}</div>
-      ${me ? `<div class="vs" id="vs">
-        <div class="side"><span class="lbl">우리 학교 · ${me.rank}위</span><span class="nm">${esc(me.name)}</span><span class="sc" data-live="${esc(me.name)}" data-by="score">${fmtNum(me.live)}</span><span class="lbl">공부 중 ${fmtNum(me.studying)}명</span></div>
-        <div><div class="wall" id="wall">${wall}</div>${gapTxt}</div>
-        <div class="side r">${rival ? `<span class="lbl">${rival.rank}위</span><span class="nm">${esc(rival.name)}</span><span class="sc" data-live="${esc(rival.name)}" data-by="score">${fmtNum(rival.live)}</span><span class="lbl">공부 중 ${fmtNum(rival.studying)}명</span>` : '<span class="nm">1위</span><span class="lbl">지금은 우리가 맨 위</span>'}</div>
-      </div>
-      <div class="eta">${eta}</div>` : ''}
-    </div>` : ''}
 
     <div class="grid2">
       <div class="panel board">
-        <div class="ph"><h2>전체 학교 순위</h2><div class="seg"><button data-by="score" class="${rankBy === 'score' ? 'on' : ''}">총점</button><button data-by="avg" class="${rankBy === 'avg' ? 'on' : ''}">1인 평균</button></div></div>
+        <div class="ph"><h2>전체 학교 순위 ${onlineBadge()}</h2><div class="seg"><button data-by="score" class="${rankBy === 'score' ? 'on' : ''}">총점</button><button data-by="avg" class="${rankBy === 'avg' ? 'on' : ''}">1인 평균</button></div></div>
         <div id="board">${boardRows}</div>
         <div class="foot">${rankBy === 'score' ? '총점은 참여 인원이 많을수록 유리해요. 1인 평균에서는 작은 학교도 1위를 할 수 있어요.' : '1인 평균 = 학교 총점 ÷ 참여 인원.'} 숫자는 공부 중인 인원만큼 실시간으로 올라가요.</div>
       </div>
@@ -390,18 +350,7 @@ export function createDash(opts) {
     }
   }
 
-  function checkSmash() {
-    pick();
-    const me = league('score').find((s) => s.me);
-    if (!me) return;
-    if (prevMyRank && me.rank < prevMyRank) {
-      const beaten = league('score')[me.rank]; // 바로 아래로 내려간 학교
-      opts.smashEl.innerHTML = `<div class="card"><div class="big">SMASH!</div><p>${esc(beaten?.name || '')} 벽을 부쉈어요 · 이제 ${me.rank}위</p></div>`;
-      $('#hero')?.classList.add('shake');
-      setTimeout(() => (opts.smashEl.innerHTML = ''), 2700);
-    }
-    prevMyRank = me.rank;
-  }
+
 
   function render(v = view) {
     view = v;
@@ -415,8 +364,6 @@ export function createDash(opts) {
     $$('.pswitch button', opts.root).forEach((b) => (b.onclick = () => {
       if (b.dataset.period === period) return;
       period = b.dataset.period;
-      prevRival = null;
-      prevMyRank = null;
       render();
       opts.onPeriod?.(period);                                          //고른 기간 기억 (사이트는 여기서 '오늘의 공부'를 다시 그림)
     }));
@@ -431,7 +378,6 @@ export function createDash(opts) {
     setData(d) { ST = d.ST; S = d.S; if (d.LG) LGday = d.LG; if ('LGM' in d) LGmonth = d.LGM; pick(); },
     render,
     tick,
-    checkSmash,
     get view() { return view; },
   };
 }
