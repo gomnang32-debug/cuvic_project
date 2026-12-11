@@ -21,7 +21,7 @@ async function openAndJoin(nick = '테스트' + Math.random().toString(36).slice
   // 이 탭이 '보고 있는 탭'인지 여부를 테스트에서 조절할 수 있게 함 (실제 탭 전환 대신)
   await page.addInitScript(() => {
     //자리 확인 간격 테스트는 25분 기준 (기본값은 1시간)
-    if (!localStorage.getItem('build-web-settings')) localStorage.setItem('build-web-settings', JSON.stringify({ checkMin: 25 }));
+    if (!localStorage.getItem('build-web-settings')) localStorage.setItem('build-web-settings', JSON.stringify({ checkMin: 25, v: 2 }));
     window.__focus = true;
     document.hasFocus = () => window.__focus;
   });
@@ -288,5 +288,25 @@ test('공부하기: "초기화"는 큰 시계만 0으로, 오늘 누적 기록�
   assert.ok((await todayOf(page)).focusSec >= before + 8, '누적 기록이 줄어듦');
   await page.selectOption('#goalSel', '360');
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('build-web-settings')).goalMin), 360);
+  await page.close();
+});
+
+test('자리 확인 간격: 예전 기본값(25분)으로 저장된 브라우저도 1시간으로 바뀌고, "끄기"를 고르면 묻지 않음', async () => {
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('x')) { localStorage.setItem('build-web-settings', JSON.stringify({ checkMin: 25 })); sessionStorage.setItem('x', '1'); }
+    window.__focus = true;
+    document.hasFocus = () => window.__focus;
+  });
+  await page.clock.install();
+  await page.goto(srv.url + '/#settings');
+  await page.waitForSelector('#checkMin');
+  assert.equal(await page.inputValue('#checkMin'), '60');
+  await page.selectOption('#checkMin', '0');
+  await page.evaluate(() => (location.hash = '#study'));
+  await page.click('#go');
+  await page.clock.runFor(130 * 60_000);
+  assert.equal(await page.locator('#chkYes').count(), 0, '끄기로 했는데 자리 확인 창이 뜸');
+  assert.equal(await page.textContent('#go'), '공부 멈추기');
   await page.close();
 });

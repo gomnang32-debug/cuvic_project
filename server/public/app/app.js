@@ -24,6 +24,7 @@ const emptyDay = () => ({ focusSec: 0, awaySec: 0, hours: new Array(24).fill(0),
 
 let account = LS.get(K.account, null);
 let settings = { goalMin: 240, checkMin: 60, semesterStart: defaultSemesterStart(), ...LS.get(K.settings, {}) };
+if (!settings.v) { settings.checkMin = 60; settings.v = 2; LS.set(K.settings, settings); }  //예전 기본값(25분)으로 저장된 브라우저도 1시간으로
 let localDays = LS.get(K.days, {});
 let serverDays = {};
 let LG = null;                                                           //하루 리그
@@ -149,14 +150,14 @@ function loop() {
   const now = Date.now();
   if (timer.running && !extLinked()) {
     const dt = Math.min(5, Math.max(0, (now - timer.lastTs) / 1000));
-    if (!timer.checking && (now - timer.lastInput) / 60000 >= settings.checkMin) openCheck();
+    if (settings.checkMin > 0 && !timer.checking && (now - timer.lastInput) / 60000 >= settings.checkMin) openCheck();  //0이면 자리 확인 끔
     if (isActive() && !timer.checking) {
       if (timer.awaySince) backToTab(now);
       else credit(dt, now);
     } else if (!timer.checking) leaveTab(now); // 자리 확인 중에는 시간만 멈추고 이탈로 세지 않음
   }
   timer.lastTs = now;
-  const keep = (settings.checkMin + 6) * 60 * 1000; // 자리 확인 간격 + 답 기다림(5분)보다 조금 길게
+  const keep = ((settings.checkMin || 60) + 6) * 60 * 1000; // 자리 확인 간격 + 답 기다림(5분)보다 조금 길게
   if (timer.recent.length && now - timer.recent[0][0] > keep) timer.recent = timer.recent.filter((x) => now - x[0] < keep);
   if (view === 'study') updateStudy();
   else if (dash) { dash.tick(); if (view === 'battle') updateMini(); }
@@ -404,7 +405,7 @@ function updateStudy(force) {
   $('#modeNote').innerHTML = linked ? '<span class="badge"><span class="dot live" style="width:8px;height:8px;background:var(--live);color:var(--live)"></span>확장 프로그램으로 자동 판별 중</span>' : '';
   $('#how').innerHTML = linked
     ? '<b>확장 프로그램이 자동으로 재는 중이에요.</b> 인강·LMS·백준·노션처럼 공부로 판별된 탭에 있는 시간만 더하고 딴짓 탭은 빼요. 이 사이트는 닫아 둬도 돼요.'
-    : `<b>이 탭을 열어 둔 채로 공부하세요.</b> 다른 탭이나 프로그램으로 넘어가면 시간이 멈추고 ${AWAY_COUNT}초 넘게 비우면 이탈 1회예요. 책으로 공부할 땐 그냥 켜 두면 돼요. ${settings.checkMin < 60 ? settings.checkMin + '분' : settings.checkMin / 60 + '시간'} 동안 입력이 없으면 "공부 중인가요?"를 물어봐요.`;
+    : `<b>이 탭을 열어 둔 채로 공부하세요.</b> 다른 탭이나 프로그램으로 넘어가면 시간이 멈추고 ${AWAY_COUNT}초 넘게 비우면 이탈 1회예요.`;
   const tab = linked && ext.status.tab;
   $('#extTab').innerHTML = tab && on ? `<div class="tabnow"><span class="lbl">지금 탭</span><span class="ttl">${esc(tab.title || '브라우저')}</span><span class="tag">${esc(tab.source || tab.label || '')}</span></div>` : '';
 
@@ -413,7 +414,7 @@ function updateStudy(force) {
   const me = lg.find((s) => s.me);
   const rival = me && me.rank > 1 ? lg[me.rank - 2] : null;
   $('#rankCard').innerHTML = !account
-    ? `<div class="lbl">학교 대항전</div><div style="font-size:20px;font-weight:700;margin:6px 0">게스트는 구경만 해요</div><div class="sub">${lg[0] ? `지금 1위 ${esc(lg[0].name)} · ` : ''}가입하면 내 공부 시간이 우리 학교 점수가 돼요 →</div>`
+    ? `<div class="lbl">학교 대항전</div><div style="font-size:20px;font-weight:700;margin:6px 0">게스트는 구경만 해요</div><div class="sub">${lg[0] ? `지금 1위 ${esc(lg[0].name)} · ` : ''}가입하면 내 공부 시간이 우리 학교 점수가 돼요</div>`
     : account.schoolStatus && account.schoolStatus !== 'ok'
     ? `<div class="lbl">우리 학교 오늘</div><div style="font-size:22px;font-weight:700;margin:6px 0">등록 대기</div><div class="sub">${esc(account.school)} · 승인되면 대항전 점수에 더해져요</div>`
     : me ? `<div class="lbl">우리 학교 오늘 · ${esc(me.name)}</div><div style="display:flex;align-items:baseline;gap:10px;margin:6px 0"><span class="r">${me.rank}위</span><span class="mono" style="font-weight:700;font-size:18px">${fmtNum(me.score)}점</span></div><div class="sub">${rival ? `위 ${esc(rival.name)}까지 ${fmtNum(rival.score - me.score)}점 · 대항전 보기 →` : '오늘 1위! 대항전 보기 →'}</div>`
@@ -650,7 +651,7 @@ function viewSettings() {
     <section class="card sec">
       <h2>공부</h2>
       <div class="row"><div><b>하루 목표</b></div><select class="input" id="goalMin">${GOAL_HOURS.map((h) => `<option value="${h * 60}" ${h * 60 === settings.goalMin ? 'selected' : ''}>${h}시간</option>`).join('')}</select></div>
-      <div class="row"><div><b>자리 확인 간격</b><span class="hint">이 시간 동안 입력이 없으면 "아직 공부 중인가요?"를 물어봐요.</span></div><select class="input" id="checkMin">${[10, 25, 40, 60, 90, 120].map((m) => `<option value="${m}" ${m === settings.checkMin ? 'selected' : ''}>${m < 60 ? m + '분' : m / 60 + '시간'}</option>`).join('')}</select></div>
+      <div class="row"><div><b>자리 확인 간격</b><span class="hint">이 시간 동안 입력이 없으면 "아직 공부 중인가요?"를 물어봐요.</span></div><select class="input" id="checkMin">${[10, 25, 40, 60, 90, 120, 0].map((m) => `<option value="${m}" ${m === settings.checkMin ? 'selected' : ''}>${m === 0 ? '끄기' : m < 60 ? m + '분' : m / 60 + '시간'}</option>`).join('')}</select></div>
       <div class="row"><div><b>개강일</b></div><input class="input" type="date" id="sem" value="${settings.semesterStart}"></div>
     </section>
     <section class="card sec">

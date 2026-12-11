@@ -121,7 +121,7 @@ export function createDash(opts) {
     const worstH = gw.dheat.some((n) => n > 0) ? gw.dheat.indexOf(dhMax) : -1;
     return `
     <div class="h1row">
-      <div><div class="sub">${ymd(w.start).m}월 ${ymd(w.start).d}일 – ${ymd(end).m}월 ${ymd(end).d}일 · ${sw > 0 ? sw + '주차' : '개강 전'}</div><div class="h1">이번 주 공사 현황</div></div>
+      <div><div class="sub">${ymd(w.start).m}월 ${ymd(w.start).d}일 – ${ymd(end).m}월 ${ymd(end).d}일 · ${sw > 0 ? sw + '주차' : '개강 전'}</div><div class="h1">이번 주 공부 현황</div></div>
     </div>
     <div class="grid3">
       <div class="panel dark col">
@@ -129,12 +129,11 @@ export function createDash(opts) {
         <div style="display:flex;align-items:baseline;gap:14px"><span class="kpi" style="color:var(--yellow);font-size:64px">${w.grade}</span><span style="font-size:16px">${w.total}점 · 평점 ${w.point.toFixed(1)}</span></div>
         <div class="meter"><div class="t"><span>시간 점수</span><span class="mono">${w.timeScore} / 80</span></div><div class="b"><i style="width:${(w.timeScore / 80) * 100}%"></i></div></div>
         <div class="meter"><div class="t"><span>집중도 점수</span><span class="mono">${w.focusScore} / 20</span></div><div class="b"><i style="width:${(w.focusScore / 20) * 100}%"></i></div></div>
-        <div class="lbl" style="margin-top:8px">${w.grade === 'A+' ? '지금 페이스면 A+예요. 그대로만!' : `A+까지 이번 주 공부 ${(w.needToAPlus).toFixed(1)}시간, 이탈은 지금처럼`}</div>
       </div>
       <div class="panel col">
         <div class="lbl">통산 GPA</div>
         <div style="display:flex;align-items:baseline;gap:8px"><span class="kpi">${g == null ? '–' : g.toFixed(2)}</span><span class="sub" style="font-size:15px">/ 4.5</span></div>
-        <div style="font-size:15px;color:var(--ink2)">${weeks.length ? `확정된 ${weeks.length}주 평균 · 공부 0분인 주는 빼요` : '첫 학점은 다음 주 월요일에 확정돼요'}</div>
+        <div style="font-size:15px;color:var(--ink2)">${weeks.length ? `확정된 ${weeks.length}주 평균 · 공부 0분인 주는 빼요` : ''}</div>
         <div class="chips" style="margin-top:20px">${weeks.slice(-8).map((x) => `<span class="chip" title="${md(x.start)} 주 · ${x.hours.toFixed(1)}시간" style="background:${x.grade[0] === 'A' ? 'var(--inv)' : 'var(--soft)'};color:${x.grade[0] === 'A' ? 'var(--yellow)' : 'var(--ink)'};border:1px solid ${x.grade[0] === 'A' ? 'var(--inv-line)' : 'transparent'}">${x.grade}</span>`).join('')}</div>
       </div>
       <div class="panel col">
@@ -264,15 +263,15 @@ export function createDash(opts) {
     </div>
     ${opts.studySlot ? '<div id="studySlot"></div>' : ''}
 
-    <div class="panel" style="margin-bottom:16px">
+    ${me ? `<div class="panel" style="margin-bottom:16px">
       <div class="ph"><h2>${rival ? '다음에 부술 벽' : me ? '정상 방어전' : '학교 대항전'}</h2>${onlineBadge()}</div>
       ${me ? `<div class="vs" id="vs">
         <div class="side"><span class="lbl">우리 학교 · ${me.rank}위</span><span class="nm">${esc(me.name)}</span><span class="sc" data-live="${esc(me.name)}" data-by="score">${fmtNum(me.live)}</span><span class="lbl">공부 중 ${fmtNum(me.studying)}명</span></div>
         <div><div class="wall" id="wall">${wall}</div>${gapTxt}</div>
         <div class="side r">${rival ? `<span class="lbl">${rival.rank}위</span><span class="nm">${esc(rival.name)}</span><span class="sc" data-live="${esc(rival.name)}" data-by="score">${fmtNum(rival.live)}</span><span class="lbl">공부 중 ${fmtNum(rival.studying)}명</span>` : '<span class="nm">1위</span><span class="lbl">지금은 우리가 맨 위</span>'}</div>
       </div>
-      <div class="eta">${eta}</div>` : `<div class="empty">${guest ? '가입하고 학교를 고르면 여기서 바로 위 학교와 겨뤄요.' : ST.profile.schoolStatus && ST.profile.schoolStatus !== 'ok' ? '학교가 승인되면 여기서 바로 위 학교와 겨뤄요.' : '소속을 설정하면 대항전에 참여해요.'}</div>`}
-    </div>
+      <div class="eta">${eta}</div>` : ''}
+    </div>` : ''}
 
     <div class="grid2">
       <div class="panel board">
@@ -295,10 +294,10 @@ export function createDash(opts) {
     <div class="panel">
       <div class="ph"><h2>점수 규칙</h2></div>
       <div class="rules">
-        <div><b>1분 = 1점</b>공부 탭에 머문 1분이 우리 학교 1점이 돼요.</div>
-        <div><b>+5 콤보</b>딴짓 없이 25분 연속 공부할 때마다 보너스 5점.</div>
-        <div><b>0점</b>딴짓·자리 비움·브라우저 밖 시간은 점수가 없어요.</div>
-        <div><b>0시 리셋</b>매일 새 판. 총점과 1인 평균 순위를 함께 봐요.</div>
+        <div><b>1분 = 1점</b>공부 탭에 머문 1분이 우리 학교 점수 1점이 돼요.</div>
+        <div><b>+5 콤보</b>딴짓 없이 25분을 이어서 공부할 때마다 보너스 5점을 받아요.</div>
+        <div><b>0점</b>딴짓하거나 자리를 비운 시간, 브라우저 밖에 있던 시간은 점수가 없어요.</div>
+        <div><b>0시 리셋</b>매일 0시에 새 판이 열려요. 총점 순위와 1인 평균 순위를 함께 봐요.</div>
       </div>
     </div>`;
   }
@@ -310,6 +309,10 @@ export function createDash(opts) {
     const nameAt = (k) => (weeks[k].grade === 'F' ? '공사 중단' : buildingOf(k));
     return `
     <div class="h1row"><div class="h1">내 캠퍼스</div></div>
+    <div class="panel campus-intro">
+      <p><b>한 주를 마칠 때마다 캠퍼스에 건물이 하나씩 들어서요.</b> 월요일 0시에 지난주 학점이 정해지면 그 주의 건물이 완공되고, 본관·도서관·공학관 순서로 20동까지 지어져요.</p>
+      <p>건물 앞 팻말에는 그 주의 학점이 적혀 있어요. F를 받은 주는 공사가 멈춰서 흙바닥으로 남아요. 지금 짓고 있는 자리는 이번 주 공부 시간에 따라 학점이 정해져요. 건물에 마우스를 올리면 그 주 기록을 볼 수 있어요.</p>
+    </div>
     <div class="panel" style="margin-bottom:16px"><div class="campus big">${campusArt(weeks, w)}</div></div>
     <div class="panel">
       <div class="ph"><h2>동별 기록</h2><span class="sub">${weeks.length}주</span></div>

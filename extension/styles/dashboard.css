@@ -65,7 +65,7 @@ body { background: var(--bg); }
 .iso-campus .gb.now { background: #2B2240; color: #FACC15; }
 .campus.big .gb { font-size: 13px; }
 .empty { color: var(--ink2); font-size: 17px; line-height: 1.6; padding: 20px 0; }
-.foot { font-size: 13px; color: var(--muted); margin-top: 12px; }
+.foot { font-size: 15px; line-height: 1.6; color: var(--ink2); margin-top: 14px; text-wrap: pretty; }
 .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 8px; border-radius: 6px; background: var(--soft); color: var(--ink2); }
 .badge.off { background: var(--orange-soft); color: var(--orange); }
 
@@ -121,7 +121,7 @@ body { background: var(--bg); }
 .users .u .n { font-family: var(--mono); font-weight: 700; color: var(--muted); }
 .users .u .v { font-family: var(--mono); font-weight: 700; }
 .rules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.rules div { background: var(--soft); border-radius: 12px; padding: 14px; font-size: 14px; color: var(--ink2); line-height: 1.5; }
+.rules div { background: var(--soft); border-radius: 12px; padding: 16px; font-size: 16px; color: var(--ink2); line-height: 1.55; text-wrap: balance; }  /*줄바꿈을 고르게 해서 둘째 줄에 몇 글자만 남지 않게*/
 .rules b { display: block; font-family: var(--mono); font-size: 20px; color: var(--ink); margin-bottom: 2px; }
 
 .smash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 50; }
@@ -178,3 +178,8 @@ body { background: var(--bg); }
 .wknav button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line2); background: var(--card); color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer; }
 .wknav button:hover:not(:disabled) { background: var(--hover); }
 .wknav button:disabled { opacity: .35; cursor: default; }
+/*내 캠퍼스 설명*/
+.campus-intro { margin-bottom: 16px; }
+.campus-intro p { margin: 0; font-size: 16px; line-height: 1.7; color: var(--ink2); text-wrap: pretty; }
+.campus-intro p + p { margin-top: 8px; }
+.campus-intro b { color: var(--ink); }

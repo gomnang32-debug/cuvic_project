@@ -76,7 +76,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-body { font-family: var(--sans); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+body { word-break: keep-all; overflow-wrap: anywhere; font-family: var(--sans); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
 button, input, select { font-family: inherit; }
 a { color: var(--ink); text-decoration: none; font-weight: 600; }
 a:hover { color: var(--ink2); }
