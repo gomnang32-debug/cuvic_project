@@ -13,7 +13,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { buildLeague, ranked, userScore, SCHOOLS, DEPTS } from '../extension/lib/sim.js';
-import { dateKey, kstMidnight, parseKey } from '../extension/lib/util.js';
+import { dateKey, kstMidnight, parseKey, weekStart, addDays } from '../extension/lib/util.js';
 import { resolveSchool, norm } from '../extension/lib/schools.js';
 import { openStore } from './store.js';
 import { seedUsers, seedDay, dayPlan, isSeed } from './seed.js';
@@ -413,6 +413,46 @@ function seedTick(now = Date.now()) {
   save();
 }
 
+//시연용 예시 기록: 주마다 목표 시간을 달리해서 학점·달력 색·요일별 막대가 골고루 나오게
+const SAMPLE_WEEK_H = [31, 24, 27, 19, 34, 22, 37, 26, 16, 29, 33, 21, 28, 30];  //주 공부 시간 (25시간이 시간 점수 만점)
+const SAMPLE_RATE = [0.6, 1.4, 0.9, 2.2, 0.5, 1.8, 0.4, 1.1, 2.8, 1.0, 0.7, 1.6, 1.2, 0.8]; //공부 1시간당 이탈 횟수 (집중도 점수)
+const SAMPLE_SUBJ = ['알고리즘', '자료구조', '컴퓨터구조', '확률과통계', '영어'];
+function fillSample(id, weeks, now = Date.now()) {
+  let seedN = 0;
+  for (const c of id) seedN = (seedN * 31 + c.charCodeAt(0)) >>> 0;
+  const r = () => ((seedN = (seedN * 1664525 + 1013904223) >>> 0) / 4294967296);  //계정마다 같은 결과
+  const today = dateKey(now);
+  const start = addDays(weekStart(new Date(now)), -weeks * 7);
+  let n = 0;
+  for (let w = 0; w <= weeks; w++) {
+    const wk = addDays(start, w * 7);
+    const target = SAMPLE_WEEK_H[w % SAMPLE_WEEK_H.length] * 3600;
+    const rate = SAMPLE_RATE[w % SAMPLE_RATE.length];
+    const wt = Array.from({ length: 7 }, (_, i) => (r() < 0.14 ? 0 : (i >= 5 ? 0.6 : 1) * (0.08 + r() ** 2.2 * 2.4)));  //가끔 쉬는 날, 몰아서 하는 날·조금 하는 날이 섞이게
+    const sum = wt.reduce((a, x) => a + x, 0) || 1;
+    for (let i = 0; i < 7; i++) {
+      const date = dateKey(addDays(wk, i));
+      if (date >= today) break;
+      if ((db.days[date] ||= dict())[id] || !wt[i]) continue;
+      const focusSec = Math.min(10 * 3600, Math.round((wt[i] / sum) * target));
+      if (focusSec < 600) continue;
+      const hours = new Array(24).fill(0), dhours = new Array(24).fill(0);
+      let left = focusSec;
+      for (let h = 9 + Math.floor(r() * 4); left > 0 && h < 24; h += r() < 0.3 ? 2 : 1) { const x = Math.min(left, 1800 + Math.floor(r() * 1800)); hours[h] += x; left -= x; }
+      if (left > 0) hours[23] += left;
+      const distractions = Math.round((focusSec / 3600) * rate * (0.7 + r() * 0.6));
+      for (let k = 0; k < distractions; k++) { const hs = hours.map((v, h) => (v ? h : -1)).filter((h) => h >= 0); dhours[hs[Math.floor(r() * hs.length)]]++; }
+      const subj = {};
+      let rest = focusSec;
+      const picks = SAMPLE_SUBJ.filter(() => r() < 0.55).slice(0, 3);
+      (picks.length ? picks : [SAMPLE_SUBJ[0]]).forEach((nm, k, arr) => { const v = k === arr.length - 1 ? rest : Math.floor(rest * (0.3 + r() * 0.4)); subj[nm] = v; rest -= v; });
+      db.days[date][id] = { focusSec, awaySec: Math.round(focusSec * 0.05 * r()), distractions, combos: Math.floor((focusSec / 1500) * (0.5 + r() * 0.4)), studying: false, lastSeen: parseKey(date).getTime() + 22 * 3600000, hours, dhours, subj, via: 'web', sample: true };
+      n++;
+    }
+  }
+  return n;
+}
+
 //보관 기간이 지난 것 정리: 마지막 이용 후 RETENTION_DAYS 지난 계정, EVENT_DAYS 지난 소식
 function sweep(now = Date.now()) {
   const cutoff = dateKey(now - RETENTION_DAYS * 86400000);
@@ -617,6 +657,21 @@ const routes = {
     save();
     return { ok: true };
   },
+  //공부 달력 일정 (시험·과제 등). 최신으로 바꾼 쪽이 이김
+  'POST /api/plans': (b) => {
+    const u = auth(b);
+    if (!u) return [401, { error: 'auth' }];
+    if (!Array.isArray(b.plans)) return [400, { error: 'bad' }];
+    u.plans = b.plans.slice(0, 60).map((x) => ({
+      id: clean(x?.id, 20) || Math.random().toString(36).slice(2, 10),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(x?.date) ? x.date : dateKey(),
+      title: clean(x?.title, 20) || '일정',
+      kind: ['exam', 'task', 'etc'].includes(x?.kind) ? x.kind : 'etc',
+    }));
+    u.plansAt = Math.min(Date.now(), Number(b.at) || Date.now());
+    save();
+    return { ok: true };
+  },
   //과목별 공부 시간 저장 (사이트에서 고른 과목). 그날 기록이 있어야 하고, 합이 그날 공부 시간을 넘으면 그 안으로 줄임
   'POST /api/subjects': (b) => {
     const u = auth(b);
@@ -640,7 +695,7 @@ const routes = {
       const x = d[b.userId];
       if (x) days[date] = { focusSec: x.focusSec, awaySec: x.awaySec || 0, distractions: x.distractions || 0, combos: x.combos || 0, hours: x.hours || new Array(24).fill(0), dhours: x.dhours, subj: x.subj, via: x.via };
     }
-    return { profile: { userId: b.userId, school: u.school, dept: u.dept, nickname: u.nickname, ranking: u.ranking !== false, schoolStatus: schoolStatus(u.school), hasPassword: !!u.pw }, days, todos: u.todos || [], todosAt: u.todosAt || 0 };
+    return { profile: { userId: b.userId, school: u.school, dept: u.dept, nickname: u.nickname, ranking: u.ranking !== false, schoolStatus: schoolStatus(u.school), hasPassword: !!u.pw }, days, todos: u.todos || [], todosAt: u.todosAt || 0, plans: u.plans || [], plansAt: u.plansAt || 0 };
   },
 
   // ----- 학교 등록 요청 관리 (이 PC에서만) -----
@@ -653,6 +708,23 @@ const routes = {
     requests: Object.entries(db.schools.requests).map(([key, r]) => ({ key, name: r.name, count: r.users.length, status: r.status, into: r.into, ts: r.ts })).sort((a, b) => b.ts - a.ts),
     approved: Object.keys(db.schools.approved),
   }),
+  //시연용: 진짜 계정 하나에 지난 몇 주 예시 기록을 채움 (오늘은 건드리지 않고, 이미 있는 날도 그대로 둠). sample 표시가 붙어 지울 수 있음
+  'POST /api/admin/sample-history': (b) => {
+    const id = findByName(clean(b.nickname, 12));
+    if (!id || isSeed(id, db.users[id])) return [404, { error: '그 이름의 가입자를 찾지 못했어요' }];
+    const weeks = Math.max(1, Math.min(14, Math.floor(Number(b.weeks) || 10)));
+    const n = fillSample(id, weeks);
+    save();
+    return { ok: true, days: n };
+  },
+  'POST /api/admin/sample-clear': (b) => {
+    const id = findByName(clean(b.nickname, 12));
+    if (!id) return [404, { error: '그 이름의 가입자를 찾지 못했어요' }];
+    let n = 0;
+    for (const d of Object.values(db.days)) if (d[id]?.sample) { delete d[id]; n++; }
+    save();
+    return { ok: true, days: n };
+  },
   'POST /api/admin/approve': (b) => { approveSchool(b.key, '관리자'); save(); return { ok: true }; },
   'POST /api/admin/reject': (b) => { const r = db.schools.requests[b.key]; if (r) r.status = 'rejected'; save(); return { ok: true }; },
   'POST /api/admin/merge': (b) => {

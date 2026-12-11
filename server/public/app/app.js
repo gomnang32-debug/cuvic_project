@@ -16,7 +16,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
-const K = { account: 'build-account', settings: 'build-web-settings', days: 'build-web-days', timer: 'build-timer', todos: 'build-todos', subj: 'build-subjects' };
+const K = { account: 'build-account', settings: 'build-web-settings', days: 'build-web-days', timer: 'build-timer', todos: 'build-todos', subj: 'build-subjects', plans: 'build-plans' };
 const COMBO = 1500;
 const AWAY_COUNT = 30; // 30초 넘게 비우면 이탈 1회
 const GOAL_HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12];                    //하루 목표 고르기 (공부하기·설정 화면 같은 목록)
@@ -303,6 +303,10 @@ async function loadMe() {
       todos = r.todos; todosAt = r.todosAt; LS.set(K.todos, todos); LS.set(K.todos + '-at', todosAt);
       if (view === 'study') renderTodos();
     } else if (todosAt > (r.todosAt || 0)) sendTodos();
+    //달력 일정도 같은 방식
+    if (Array.isArray(r.plans) && (r.plansAt || 0) > plansAt) {
+      plans = r.plans; plansAt = r.plansAt; LS.set(K.plans, plans); LS.set(K.plans + '-at', plansAt);
+    } else if (plansAt > (r.plansAt || 0)) sendPlans();
     //다른 컴퓨터에서 쌓은 과목 기록 받아오기 (이 브라우저 기록이 더 적은 날만)
     const sum = (o) => Object.values(o || {}).reduce((a, v) => a + v, 0);
     for (const [date, d] of Object.entries(serverDays)) if (d.subj && sum(d.subj) > sum(subj.log[date])) subj.log[date] = { ...d.subj };
@@ -505,6 +509,58 @@ function editDdays() {
       saveSettings(); m.querySelector('.card').innerHTML = draw(); bind();
     }));
     $('#ddDone', m).onclick = () => { modal(null); renderDdays(); };
+  };
+  bind();
+}
+
+//공부 달력 일정 (시험·과제·일정). 이 브라우저에 저장하고 가입했으면 서버와 맞춤
+let plans = LS.get(K.plans, []);
+let plansAt = LS.get(K.plans + '-at', 0);
+function savePlans() {
+  plansAt = Date.now();
+  LS.set(K.plans, plans);
+  LS.set(K.plans + '-at', plansAt);
+  clearTimeout(savePlans.t);
+  savePlans.t = setTimeout(sendPlans, 800);
+  if (view === 'me') { dash.setData(dashData()); dash.render(view); }
+}
+async function sendPlans() {
+  if (!account) return;
+  try { await api('/api/plans', { userId: account.userId, token: account.token, plans, at: plansAt }); } catch {}
+}
+const KIND = [['exam', '시험'], ['task', '과제'], ['etc', '일정']];
+/** 일정 추가 창 (date: 달력에서 누른 날짜) */
+function editPlan(date) {
+  let kind = 'exam';
+  const day = date || dateKey();
+  const draw = () => `<h2>일정 추가</h2>
+    <form class="plan-form" id="planForm">
+      <input class="input" id="plTitle" maxlength="20" placeholder="예: 자료구조 기말고사" aria-label="일정 이름" autocomplete="off">
+      <div class="plan-row"><input class="input" type="date" id="plDate" value="${day}" aria-label="날짜">
+        <div class="seg" role="group" aria-label="종류">${KIND.map(([k, n]) => `<button type="button" data-kind="${k}" class="${k === kind ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      <button class="btn go" type="submit">추가하기</button>
+    </form>
+    ${plans.filter((p) => p.date === day).length ? `<div class="lbl" style="margin:16px 0 4px">${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 일정</div><ul class="todo-list">${plans.filter((p) => p.date === day).map((p) => `<li><span style="flex:1;padding:10px 0;font-size:16px">${esc(p.title)}</span><button type="button" class="todo-del" data-pdel="${esc(p.id)}" aria-label="${esc(p.title)} 지우기">×</button></li>`).join('')}</ul>` : ''}
+    <button class="btn line" id="plClose" style="margin-top:12px;width:100%">닫기</button>`;
+  const m = modal(draw());
+  const bind = () => {
+    $('#plTitle', m).focus();
+    $$('[data-kind]', m).forEach((b) => (b.onclick = () => { kind = b.dataset.kind; $$('[data-kind]', m).forEach((x) => x.classList.toggle('on', x === b)); }));
+    $('#planForm', m).onsubmit = (e) => {
+      e.preventDefault();
+      const title = $('#plTitle', m).value.replace(/[<>]/g, '').trim();
+      const d = $('#plDate', m).value;
+      if (!title) return toast('일정 이름을 적어 주세요');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return toast('날짜를 골라 주세요');
+      if (plans.length >= 60) return toast('일정은 60개까지 적을 수 있어요');
+      plans.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: d, title, kind });
+      plans.sort((a, b) => a.date.localeCompare(b.date));
+      savePlans();
+      modal(null);
+      toast(`${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일에 '${title}'을 넣었어요`);
+    };
+    $$('[data-pdel]', m).forEach((b) => (b.onclick = () => { plans = plans.filter((p) => p.id !== b.dataset.pdel); savePlans(); m.querySelector('.card').innerHTML = draw(); bind(); }));
+    $('#plClose', m).onclick = () => modal(null);
   };
   bind();
 }
@@ -969,6 +1025,9 @@ dash = createDash({
   onJoin: () => { location.hash = '#join'; },
   studySlot: true,
   subjects: true,                                                       //과목별 공부 시간 칸 (과목은 사이트에서만 고름)
+  plans: () => plans,                                                   //공부 달력 일정
+  onPlan: (date) => editPlan(date),
+  onPlanDel: (id) => { plans = plans.filter((p) => p.id !== id); savePlans(); },
 });
 document.addEventListener('themechange', () => { if (view === 'settings') render(); });
 await boot();

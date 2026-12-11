@@ -1,5 +1,5 @@
 // 대시보드 화면 (내 기록 · 대항전 · 캠퍼스) — 확장 프로그램과 사이트가 같이 씀
-import { dateKey, addDays, pad, dur, fmtNum, hms, clock, weekdayOf, kstMidnight, ymd, hourOf, weekStart } from './util.js';
+import { dateKey, addDays, pad, dur, fmtNum, hms, clock, weekdayOf, kstMidnight, ymd, hourOf, weekStart, parseKey } from './util.js';
 // 날짜는 한국 시간으로 표시 (주·날짜 계산과 같은 기준)
 const md = (t) => { const x = ymd(t); return `${x.m}/${x.d}`; };
 import { weekReport, finalizedWeeks, gpa, semesterWeek, sumWeek, TARGET_HOURS } from './grade.js';
@@ -65,6 +65,10 @@ export function createDash(opts) {
     const lead = (first.getUTCDay() + 6) % 7;                               //월요일 시작
     const goal = ST.settings.goalMin * 60;
     const todayK = dateKey(now);
+    const plans = opts.plans ? opts.plans() : null;                         //달력 일정 (사이트만)
+    const ym = `${y}-${pad(m)}`;
+    const byDate = {};
+    for (const p of plans || []) if (p.date.startsWith(ym)) (byDate[p.date] ||= []).push(p);
     let total = 0, studied = 0;
     const cells = [];
     for (let i = 0; i < lead; i++) cells.push('<span class="cal-c empty" aria-hidden="true"></span>');
@@ -73,7 +77,9 @@ export function createDash(opts) {
       const sec = ST.days[k]?.focusSec || 0;
       total += sec; if (sec >= 60) studied++;
       const lv = sec < 60 ? 0 : sec < goal * 0.25 ? 1 : sec < goal * 0.5 ? 2 : sec < goal ? 3 : 4;
-      cells.push(`<span class="cal-c l${lv}${k === todayK ? ' today' : ''}${k > todayK ? ' future' : ''}" title="${m}월 ${d}일 · ${sec >= 60 ? dur(sec) : '공부 안 함'}">${d}</span>`);
+      const ps = byDate[k] || [];
+      const tip = `${m}월 ${d}일 · ${sec >= 60 ? dur(sec) : '공부 안 함'}${ps.map((p) => ' · ' + p.title).join('')}`;
+      cells.push(`<${plans ? `button type="button" data-cal="${k}"` : 'span'} class="cal-c l${lv}${k === todayK ? ' today' : ''}${k > todayK ? ' future' : ''}${ps.length ? ' has-plan' : ''}" title="${esc(tip)}"><span>${d}</span>${ps.slice(0, 1).map((p) => `<i class="pl ${p.kind}">${esc(p.title)}</i>`).join('')}${ps.length > 1 ? `<i class="pl more">+${ps.length - 1}</i>` : ''}</${plans ? 'button' : 'span'}>`);
     }
     const firstKey = Object.keys(ST.days).sort()[0];
     const minM = firstKey ? (Number(firstKey.slice(0, 4)) - t.y) * 12 + (Number(firstKey.slice(5, 7)) - t.m) : 0;
@@ -83,6 +89,16 @@ export function createDash(opts) {
       <div class="cal-h">${DOW.map((d) => `<span>${d}</span>`).join('')}</div>
       <div class="cal">${cells.join('')}</div>
       <div class="cal-legend"><span>적음</span>${[0, 1, 2, 3, 4].map((l) => `<i class="cal-c l${l}"></i>`).join('')}<span>많음 (하루 목표 ${dur(goal)})</span></div>
+      ${plans ? planList(Object.values(byDate).flat().sort((a, b) => a.date.localeCompare(b.date)), todayK, m) : ''}
+    </div>`;
+  }
+  const KIND = { exam: '시험', task: '과제', etc: '일정' };
+  /** 달력 아래 그달 일정 목록 */
+  function planList(list, todayK, m) {
+    const dd = (date) => { const n = Math.round((parseKey(date) - parseKey(todayK)) / 86400000); return n === 0 ? 'D-DAY' : n > 0 ? `D-${n}` : '지남'; };
+    return `<div class="plans">
+      <div class="plans-h"><b>${m}월 일정</b><button type="button" class="btn line sm" data-plan-add>+ 일정 추가</button></div>
+      ${list.length ? `<ul>${list.map((p) => `<li class="${p.date < todayK ? 'past' : ''}"><i class="pl ${p.kind}">${KIND[p.kind] || '일정'}</i><span class="t">${esc(p.title)}</span><span class="d">${Number(p.date.slice(5, 7))}/${Number(p.date.slice(8))} · ${dd(p.date)}</span><button type="button" class="todo-del" data-plan-del="${esc(p.id)}" aria-label="${esc(p.title)} 지우기">×</button></li>`).join('')}</ul>` : '<div class="plans-empty">날짜를 누르면 시험·과제 일정을 적을 수 있어요.</div>'}
     </div>`;
   }
 
@@ -370,6 +386,9 @@ export function createDash(opts) {
     $$('.seg button', opts.root).forEach((b) => (b.onclick = () => { rankBy = b.dataset.by; render(); }));
     $$('[data-wk]', opts.root).forEach((b) => (b.onclick = () => { weekOff += Number(b.dataset.wk); render(); }));
     $$('[data-mo]', opts.root).forEach((b) => (b.onclick = () => { monthOff += Number(b.dataset.mo); render(); }));
+    $$('[data-cal]', opts.root).forEach((b) => (b.onclick = () => opts.onPlan?.(b.dataset.cal)));          //날짜를 누르면 그날 일정 추가
+    $$('[data-plan-add]', opts.root).forEach((b) => (b.onclick = () => opts.onPlan?.(null)));
+    $$('[data-plan-del]', opts.root).forEach((b) => (b.onclick = () => opts.onPlanDel?.(b.dataset.planDel)));
     $$('[data-lm]', opts.root).forEach((b) => (b.onclick = async () => {
       const off = Math.min(0, lmOff + Number(b.dataset.lm));
       const key = monthOf(off);

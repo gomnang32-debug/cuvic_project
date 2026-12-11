@@ -355,3 +355,31 @@ test('시드 데이터: 서울대가 1위, 충북대가 2위 (하루·한 달 �
     }
   } finally { await s.stop(); }
 });
+
+test('달력 일정: 저장하면 /api/me로 돌려받고, 이상한 값은 정리됨', async () => {
+  const u = (await join('충북대', '일정테스트')).json;
+  const r = await api(srv.url, '/api/plans', { userId: u.userId, token: u.token, at: Date.now(), plans: [{ id: 'a', date: '2026-12-18', title: '<b>기말</b>', kind: 'exam' }, { date: 'x', title: '', kind: 'zzz' }] });
+  assert.equal(r.status, 200);
+  const me = (await api(srv.url, '/api/me', { userId: u.userId, token: u.token })).json;
+  assert.equal(me.plans.length, 2);
+  assert.equal(me.plans[0].kind, 'exam');
+  assert.equal(me.plans[1].kind, 'etc');
+  assert.match(me.plans[1].date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(!me.plans[0].title.includes('<'));
+});
+
+test('관리자 예시 기록: 지난 주들을 채우고(오늘은 그대로), 지우기로 예시만 지움', async () => {
+  const u = (await join('충북대', '예시계정')).json;
+  await api(srv.url, '/api/heartbeat', { userId: u.userId, token: u.token, date: todayKey(), focusSec: 30 });
+  assert.equal((await api(srv.url, '/api/admin/sample-history', { nickname: '예시계정', weeks: 10 }, 'wrong')).status, 403);
+  const f = (await api(srv.url, '/api/admin/sample-history', { nickname: '예시계정', weeks: 10 })).json;
+  assert.ok(f.days > 40, `채운 날이 너무 적음: ${f.days}`);
+  const me = (await api(srv.url, '/api/me', { userId: u.userId, token: u.token })).json;
+  const { finalizedWeeks } = await import('../extension/lib/grade.js');
+  assert.ok(finalizedWeeks(me.days).length >= 10, '캠퍼스 건물(확정된 주)이 10개가 안 됨');
+  assert.ok(me.days[todayKey()], '오늘 기록이 사라짐');
+  const c = (await api(srv.url, '/api/admin/sample-clear', { nickname: '예시계정' })).json;
+  assert.equal(c.days, f.days);
+  const me2 = (await api(srv.url, '/api/me', { userId: u.userId, token: u.token })).json;
+  assert.deepEqual(Object.keys(me2.days), [todayKey()]);
+});

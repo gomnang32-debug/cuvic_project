@@ -46,6 +46,9 @@
   <h1>관리자 페이지</h1>
   <h2>데모 데이터</h2>
   <div class="card"><div class="row"><div><div class="nm">시연용 가짜 사용자</div><div class="meta" id="seedMeta"></div></div><button class="sw" id="seedSw" role="switch" aria-checked="false" aria-label="데모 데이터 켜기"></button></div></div>
+  <h2>예시 기록 (시연용)</h2>
+  <div class="card"><div class="row"><div><div class="nm">가입한 계정에 지난 몇 주 기록 채우기</div><div class="meta" id="sampleMeta">달력 색·요일별 막대·캠퍼스 건물이 골고루 보이게 해요. 오늘과 이미 있는 날은 그대로 둬요.</div></div>
+    <div class="act"><input id="sampleNick" placeholder="닉네임 (예: 큐빅)" aria-label="닉네임"><input id="sampleWeeks" type="number" min="1" max="14" value="10" style="width:64px" aria-label="주 수"><button class="ok" id="sampleFill">채우기</button><button class="no" id="sampleClear">지우기</button></div></div></div>
   <h2>학교 등록 요청</h2>
   <p>목록에 없는 학교로 가입한 사람들의 요청이에요. 같은 학교를 3명이 요청하면 자동으로 승인돼요. 오타나 줄임말이면 '합치기'로 기존 학교에 넣어 주세요.</p>
   <div class="card" id="list"></div>
@@ -106,6 +109,15 @@
       } else post('/api/admin/' + b.dataset.a, { key });
     }));
   }
+  async function sample(kind) {
+    const nickname = document.getElementById('sampleNick').value.trim();
+    if (!nickname) return alert('닉네임을 적어 주세요');
+    const r = await fetch('/api/admin/sample-' + kind, { method: 'POST', headers: H(), body: JSON.stringify({ nickname, weeks: Number(document.getElementById('sampleWeeks').value) }) });
+    const j = await r.json();
+    document.getElementById('sampleMeta').textContent = r.ok ? (kind === 'history' ? `${nickname}: ${j.days}일 채웠어요. 사이트를 새로고침하면 보여요.` : `${nickname}: 예시 기록 ${j.days}일을 지웠어요.`) : (j.error || '실패했어요');
+  }
+  document.getElementById('sampleFill').onclick = () => sample('history');
+  document.getElementById('sampleClear').onclick = () => sample('clear');
   if (KEY) enter();
 </script>
 </body>

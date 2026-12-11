@@ -195,3 +195,27 @@ body { background: var(--bg); }
 /*대항전 한 달: 지난달 보기 ‹ ›*/
 .hero .mnav { margin-left: 10px; vertical-align: middle; }
 .hero .mnav button { width: 28px; height: 28px; font-size: 16px; }
+
+/*공부 달력 일정 (시험·과제·일정)*/
+button.cal-c { border: 0; font: inherit; font-family: var(--mono); font-size: 13px; cursor: pointer; text-align: left; }
+.cal-c { flex-direction: column; gap: 3px; overflow: hidden; }
+button.cal-c:hover { outline: 2px solid var(--line2); outline-offset: 1px; }
+.cal-c .pl { max-width: 100%; }
+.pl { display: inline-block; font-style: normal; font-family: var(--sans, inherit); font-size: 11px; font-weight: 700; line-height: 1.35; padding: 0 5px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #fff; color: #334155; border: 1px solid #CBD5E1; }
+.pl.exam { color: #B91C1C; border-color: #FCA5A5; background: #FEF2F2; }
+.pl.task { color: #B45309; border-color: #FCD34D; background: #FFFBEB; }
+.pl.etc { color: #047857; border-color: #6EE7B7; background: #ECFDF5; }
+.pl.more { color: var(--muted); background: transparent; border-color: transparent; padding: 0 2px; }
+.cal-c.future.has-plan { opacity: 1; }
+.plans { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.plans-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 15px; }
+.plans-h .btn.sm { height: 34px; padding: 0 12px; font-size: 14px; }
+.plans ul { list-style: none; margin: 0; padding: 0; }
+.plans li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.plans li:last-child { border-bottom: 0; }
+.plans li .pl { font-size: 12px; }
+.plans li .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.plans li .d { color: var(--muted); font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+.plans li.past { opacity: .5; }
+.plans-empty { color: var(--muted); font-size: 14px; padding: 6px 0; }
+@media (max-width: 640px) { .cal-c .pl:not(.more) { font-size: 10px; padding: 0 3px; } }
