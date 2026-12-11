@@ -230,3 +230,20 @@ button.cal-c:hover { outline: 2px solid var(--line2); outline-offset: 1px; }
 .span-bar.s { left: 7px; border-radius: 2px 0 0 2px; }
 .span-bar.e { right: 7px; border-radius: 0 2px 2px 0; }
 .span-bar.s.e { border-radius: 2px; }
+
+/*내 기록 › 내 캠퍼스 칸: 그림 아래 요약과 최근 완공 건물*/
+.more-link { font-size: 14px; color: var(--ink2); text-decoration: none; }
+.more-link:hover { color: var(--ink); }
+.camp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.camp-stats > div { background: var(--soft); border-radius: 10px; padding: 10px 12px; display: grid; gap: 2px; }
+.camp-stats .lbl { font-size: 13px; color: var(--muted); }
+.camp-stats b { font: 700 20px/1.2 var(--mono); color: var(--ink); }
+.camp-recent { margin-top: 16px; }
+.camp-recent > .lbl { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.camp-recent .cr { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.camp-recent .cr:last-child { border-bottom: 0; }
+.camp-recent .nm { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.camp-recent .dt { color: var(--muted); font-size: 13px; font-family: var(--mono); }
+.camp-recent .gb { justify-self: end; font: 700 12px/1 var(--mono); padding: 4px 6px; border-radius: 4px; background: var(--soft); color: var(--ink); }
+.camp-recent .gb.gA { background: #FACC15; color: #0E1116; }
+.camp-recent .gb.gF { background: #F87171; color: #fff; }

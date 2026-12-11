@@ -169,8 +169,8 @@
 .plan-form { display: grid; gap: 10px; }
 .plan-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .plan-row .input { flex: 1; min-width: 150px; }
-.plan-row .seg { display: inline-flex; background: var(--soft); border-radius: 10px; padding: 3px; gap: 2px; }
-.plan-row .seg button { height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--ink2); font-size: 15px; cursor: pointer; }
+.plan-row .seg { flex: 1; display: flex; background: var(--soft); border-radius: 10px; padding: 3px; gap: 2px; }
+.plan-row .seg button { flex: 1; height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: var(--ink2); font-size: 15px; cursor: pointer; }
 .plan-row .seg button.on { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 
 .plan-row .pd { flex: 1; min-width: 150px; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }

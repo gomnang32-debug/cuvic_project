@@ -257,8 +257,17 @@ export function createDash(opts) {
         ${worstH >= 0 ? `<div class="dnote">${gLabel}에는 <b>${worstH}시</b>대에 가장 많이 이탈했어요 (${dhMax}회)</div>` : ''}
       </div>
       <div class="panel">
-        <div class="ph"><h2>내 캠퍼스</h2></div>
+        <div class="ph"><h2>내 캠퍼스</h2><a class="more-link" href="${opts.campusHref || '#campus'}">크게 보기 →</a></div>
         <div class="campus">${campusArt(weeks, w)}</div>
+        <div class="camp-stats">
+          <div><span class="lbl">완공한 건물</span><b>${weeks.filter((x) => x.grade !== 'F').length}동</b></div>
+          <div><span class="lbl">누적 평점</span><b>${weeks.length ? g.toFixed(2) : '–'}</b></div>
+          <div><span class="lbl">이번 주 예상</span><b>${w.grade}</b></div>
+        </div>
+        <div class="camp-recent">
+          <div class="lbl">최근 완공</div>
+          ${weeks.length ? weeks.slice(-6).map((x, i, arr) => { const k = weeks.length - arr.length + i; return `<div class="cr"><span class="nm">${esc(x.grade === 'F' ? '공사 중단' : buildingOf(k))}</span><span class="dt">${md(x.start)} 주 · ${x.hours.toFixed(1)}시간</span><span class="gb g${x.grade[0]}">${x.grade}</span></div>`; }).reverse().join('') : '<div class="plans-empty">한 주를 마치면 첫 건물이 들어서요.</div>'}
+        </div>
       </div>
     </div>
     <div class="${opts.subjects ? 'grid2' : ''}">
