@@ -153,7 +153,7 @@ function supabaseStore(url, key) {
 /**
  * 저장소를 열고 기록을 읽어 옴.
  * 돌려주는 save()는 바뀐 걸 잠깐 모아서 저장하고, 실패하면 10초 뒤 다시 시도한다.
- * 서버가 꺼질 때(SIGTERM·SIGINT, Render 재배포 포함) 남은 변경을 마저 저장하고 끝낸다.
+ * 서버가 꺼질 때(SIGTERM·SIGINT, Ctrl+C 포함) 남은 변경을 마저 저장하고 끝낸다.
  */
 export async function openStore({ dataDir, reset = false, env = process.env, log = console }) {
   //Supabase 주소만 있고 비밀 키가 비어 있으면 조용히 파일에 저장하지 않고 멈춤 (가입해도 Supabase에 안 보이는 문제 방지)

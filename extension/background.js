@@ -592,7 +592,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
           return { linked: true };
         }
         if (a?.token && p?.userId === a.userId) {
-          if (originOf(ST.settings.serverUrl) !== msg.origin) { ST.settings.serverUrl = msg.origin; await persist(); }
+          let changed = false;
+          if (originOf(ST.settings.serverUrl) !== msg.origin) { ST.settings.serverUrl = msg.origin; changed = true; }
+          if (p.token !== a.token) { ST.profile = { ...p, token: a.token }; changed = true; } //사이트에서 다시 로그인하면 토큰이 바뀜 (예전 토큰이면 서버가 기록을 안 받음)
+          if (changed) { await persist(); sync().then(persist); }
           return { linked: false };
         }
         if (!a && p?.token && originOf(ST.settings.serverUrl) === msg.origin) return { account: { ...p, ranking: ST.settings.ranking } };

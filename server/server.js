@@ -593,7 +593,6 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(DIR, 'public', 'admin.html')));
   }
-  // 실시간 전광판 (발표 화면용)
   //개인정보 처리방침
   if (req.method === 'GET' && url.pathname === '/privacy') {
     const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -616,7 +615,9 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET') {
     for (const [prefix, dir] of STATIC) {
       if (!url.pathname.startsWith(prefix)) continue;
-      const file = path.normalize(path.join(dir, decodeURIComponent(url.pathname.slice(prefix.length))));
+      let rel;
+      try { rel = decodeURIComponent(url.pathname.slice(prefix.length)); } catch { break; } //잘못된 주소(%가 깨진 것)로 서버가 꺼지지 않게
+      const file = path.normalize(path.join(dir, rel));
       if (!file.startsWith(dir + path.sep)) break; // 폴더 밖 접근 차단
       return serveFile(res, file);
     }
@@ -627,8 +628,8 @@ const server = http.createServer(async (req, res) => {
 syncSeeds();
 seedTick();                                                                 //시작하자마자 오늘 시드 기록도 저장
 sweep();
-setInterval(sweep, 6 * 3600 * 1000).unref();
-setInterval(seedTick, 60 * 1000).unref();                                //6시간마다 보관 기간 정리
+setInterval(sweep, 6 * 3600 * 1000).unref();                               //6시간마다 보관 기간 정리
+setInterval(seedTick, 60 * 1000).unref();                                   //1분마다 시드 기록·소식
 
 server.listen(PORT, HOST, () => {
   console.log(`\n  BUILD 대학교 사이트       http://localhost:${PORT}`);

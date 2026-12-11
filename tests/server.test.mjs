@@ -323,3 +323,9 @@ test('관리자: 비밀번호(기본 1234)가 있어야 하고, 데모 데이터
     assert.equal(await people(), on, '다시 켰는데 돌아오지 않음');
   } finally { await s.stop(); }
 });
+
+test('안정성: 깨진 주소(%가 잘못된 것)를 받아도 서버가 꺼지지 않음', async () => {
+  const r = await fetch(srv.url + '/app/%E0%A4%A');
+  assert.equal(r.status, 404);
+  assert.equal((await fetch(srv.url + '/api/health')).status, 200);    //그 뒤에도 계속 응답
+});

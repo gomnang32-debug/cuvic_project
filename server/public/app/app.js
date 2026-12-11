@@ -19,6 +19,7 @@ const LS = {
 const K = { account: 'build-account', settings: 'build-web-settings', days: 'build-web-days', timer: 'build-timer' };
 const COMBO = 1500;
 const AWAY_COUNT = 30; // 30초 넘게 비우면 이탈 1회
+const GOAL_HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12];                    //하루 목표 고르기 (공부하기·설정 화면 같은 목록)
 const emptyDay = () => ({ focusSec: 0, awaySec: 0, hours: new Array(24).fill(0), dhours: new Array(24).fill(0), distractions: 0, combos: 0 });
 
 let account = LS.get(K.account, null);
@@ -340,7 +341,7 @@ function viewStudy() {
       <div class="lbl" id="bigLbl">오늘 공부 시간</div>
       <div class="big-timer" id="bigT">00:00<small>:00</small></div>
       <div class="sub" id="dayTotal" style="margin:-4px 0 14px;font-size:15px"></div>
-      <div class="prog"><div class="t"><span class="goal-pick">하루 목표 <select id="goalSel" aria-label="하루 목표">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map((h) => `<option value="${h * 60}" ${h * 60 === settings.goalMin ? 'selected' : ''}>${h}시간</option>`).join('')}</select></span><span id="goalTxt"></span></div><div class="b"><i id="goalBar"></i></div></div>
+      <div class="prog"><div class="t"><span class="goal-pick">하루 목표 <select id="goalSel" aria-label="하루 목표">${GOAL_HOURS.map((h) => `<option value="${h * 60}" ${h * 60 === settings.goalMin ? 'selected' : ''}>${h}시간</option>`).join('')}</select></span><span id="goalTxt"></span></div><div class="b"><i id="goalBar"></i></div></div>
       <div class="prog combo"><div class="t"><span>25분 집중 콤보 · 학교 점수 +5</span><span id="comboTxt"></span></div><div class="b"><i id="comboBar"></i></div></div>
       <div id="extTab"></div>
       <div class="go-row"><button class="btn go" id="go"></button><button class="btn line" id="resetT" title="오늘 쌓인 기록은 그대로 두고, 화면의 시계만 0으로 초기화해요">초기화</button></div>
@@ -648,7 +649,7 @@ function viewSettings() {
     </section>` : ''}
     <section class="card sec">
       <h2>공부</h2>
-      <div class="row"><div><b>하루 목표</b></div><select class="input" id="goalMin">${[60, 120, 180, 240, 300, 360, 480].map((m) => `<option value="${m}" ${m === settings.goalMin ? 'selected' : ''}>${m / 60}시간</option>`).join('')}</select></div>
+      <div class="row"><div><b>하루 목표</b></div><select class="input" id="goalMin">${GOAL_HOURS.map((h) => `<option value="${h * 60}" ${h * 60 === settings.goalMin ? 'selected' : ''}>${h}시간</option>`).join('')}</select></div>
       <div class="row"><div><b>자리 확인 간격</b><span class="hint">이 시간 동안 입력이 없으면 "아직 공부 중인가요?"를 물어봐요.</span></div><select class="input" id="checkMin">${[10, 25, 40, 60, 90, 120].map((m) => `<option value="${m}" ${m === settings.checkMin ? 'selected' : ''}>${m < 60 ? m + '분' : m / 60 + '시간'}</option>`).join('')}</select></div>
       <div class="row"><div><b>개강일</b></div><input class="input" type="date" id="sem" value="${settings.semesterStart}"></div>
     </section>
