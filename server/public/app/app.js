@@ -95,7 +95,7 @@ function moveGuestTo(a) {
     LS.del(`${K[k]}:guest${suf}`);
   }
   moveGuestTo.just = true;
-}  //로그아웃 땐 확장 프로그램에 계정을 다시 달라고 하지 않음
+}
 function saveSettings() { LS.set(K.settings, settings); }
 const saveDays = () => { LS.set(own('days'), localDays); LS.set(own('subj'), subj); };
 

@@ -46,8 +46,8 @@ const STATIC = [
   ['/lib/', path.join(ROOT, 'extension', 'lib')],
   ['/styles/', path.join(ROOT, 'extension', 'styles')],
   ['/icons/', path.join(ROOT, 'extension', 'icons')],
-  ['/assets/', path.join(ROOT, 'extension', 'assets')],
-  ['/fonts/', path.join(ROOT, 'extension', 'fonts')],                  //글꼴 (직접 제공)                //캠퍼스 픽셀 아트
+  ['/assets/', path.join(ROOT, 'extension', 'assets')],                //캠퍼스 픽셀 아트
+  ['/fonts/', path.join(ROOT, 'extension', 'fonts')],                  //글꼴 (직접 제공)
 ];
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
@@ -752,7 +752,8 @@ const routes = {
 
   'GET /api/league': (_, q) => {
     const d = q.get('date');
-    const date = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : dateKey();
+    const ok = d && /^\d{4}-\d{2}-\d{2}$/.test(d) && dateKey(parseKey(d).getTime()) === d && d <= dateKey(); //없는 날짜(2월 30일)나 아직 안 온 날은 오늘로
+    const date = ok ? d : dateKey();
     const o = { school: q.get('school') || undefined, dept: q.get('dept') || undefined, userId: q.get('userId') || undefined };
     const lg = q.get('period') === 'month' ? leagueMonth(date, o) : league(date, o);
     return { ...lg, seeds: !!(db.config.seeds && seedIds.length), firstMonth: db.config.seeds && seedIds.length ? SEED_FROM.slice(0, 7) : firstRealMonth() }; //데모 사용자가 섞여 있는지 · 볼 수 있는 가장 이른 달

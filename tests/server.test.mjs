@@ -389,3 +389,11 @@ test('관리자 예시 기록: 지난 주들을 채우고(오늘은 그대로), 
   const me2 = (await api(srv.url, '/api/me', { userId: u.userId, token: u.token })).json;
   assert.deepEqual(Object.keys(me2.days), [todayKey()]);
 });
+
+test('대항전: 아직 안 온 날짜나 없는 날짜를 물으면 오늘 순위를 줌', async () => {
+  const today = todayKey();
+  for (const d of ['2999-01-01', '2026-02-30', 'abc']) {
+    const j = await (await fetch(srv.url + '/api/league?date=' + d)).json();
+    assert.equal(j.date, today, d + ' 를 그대로 받음');
+  }
+});
