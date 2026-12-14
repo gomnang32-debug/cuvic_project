@@ -186,3 +186,10 @@ test('FR7: 주간 합계에 요일별 이탈 횟수와 시간대별 이탈 횟�
   assert.equal(w.dheat[22], 3);
   assert.equal(w.distractions, 6);
 });
+
+test('FR2 판별: 크롬에서 연 PDF는 공부 (내 컴퓨터 파일·인터넷 모두), 딴짓 목록 사이트의 PDF는 그대로 딴짓', () => {
+  assert.equal(classify('file:///C:/Users/me/Downloads/%EC%9E%90%EB%A3%8C%EA%B5%AC%EC%A1%B0_3%EC%A3%BC%EC%B0%A8.pdf', '자료구조_3주차.pdf', st()).kind, 'study');
+  assert.equal(classify('https://cdn.example.org/papers/attention.pdf?dl=1', 'attention.pdf', st()).kind, 'study');
+  assert.equal(classify('https://www.instagram.com/x.pdf', 'x.pdf', st()).kind, 'distract');
+  assert.equal(classify('file:///C:/Users/me/memo.txt', 'memo.txt', st()).kind, 'neutral');
+});

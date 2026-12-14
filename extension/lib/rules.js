@@ -84,9 +84,23 @@ export const tabKey = (domain, title) => `${domain}|${(title || '').trim().slice
 /**
  * @returns {{kind:'study'|'distract'|'pending'|'neutral', source:string, domain:string|null, label:string, key:string|null, needsAI?:boolean}}
  */
+/** 크롬에서 연 PDF인지 (주소가 .pdf로 끝남) */
+export function isPdf(url) {
+  try {
+    const u = new URL(url);
+    return /^(https?|file):$/.test(u.protocol) && /\.pdf$/i.test(decodeURIComponent(u.pathname));
+  } catch {
+    return false;
+  }
+}
+
 export function classify(url, title, st) {
   const domain = domainOf(url || '');
-  if (!domain) return { kind: 'neutral', source: '브라우저 화면', domain: null, label: '브라우저', key: null };
+  const pdf = isPdf(url);
+  // 내 컴퓨터에서 연 PDF(강의 자료 등)는 주소에 사이트가 없어서 따로 처리
+  if (!domain) return pdf
+    ? { kind: 'study', source: 'PDF 문서', domain: null, label: 'PDF', key: null }
+    : { kind: 'neutral', source: '브라우저 화면', domain: null, label: '브라우저', key: null };
   const label = labelOf(domain);
   const key = tabKey(domain, title);
   const base = { domain, label, key };
@@ -102,6 +116,8 @@ export function classify(url, title, st) {
 
   if (isLms(domain) || inList(domain, DEFAULT_STUDY)) return { ...base, kind: 'study', source: '기본 규칙 목록' };
   if (inList(domain, DEFAULT_DISTRACT)) return { ...base, kind: 'distract', source: '기본 규칙 목록' };
+  // 인터넷에서 연 PDF(학교 자료실, 논문 등)도 공부로 봄. 딴짓 목록에 있는 사이트는 위에서 먼저 걸러짐
+  if (pdf) return { ...base, kind: 'study', source: 'PDF 문서' };
 
   const cached = st.aiCache[key];
   if (cached) return { ...base, kind: cached.v, source: cached.by };
