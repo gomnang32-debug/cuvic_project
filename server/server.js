@@ -711,10 +711,11 @@ const routes = {
   },
 
   // ----- 학교 등록 요청 관리 (이 PC에서만) -----
-  'GET /api/admin/config': () => ({ seeds: db.config.seeds, seedUsers: seedIds.length }),
+  'GET /api/admin/config': () => ({ seeds: db.config.seeds, seedUsers: seedIds.length, outsideStudy: !!db.config.outsideStudy }),
   'POST /api/admin/config': (b) => {
     if (typeof b.seeds === 'boolean') { db.config.seeds = b.seeds; seedCache = { min: -1, data: {} }; save(); }
-    return { seeds: db.config.seeds, seedUsers: seedIds.length };
+    if (typeof b.outsideStudy === 'boolean') { db.config.outsideStudy = b.outsideStudy; save(); } //크롬 밖 프로그램(클로드 앱 등) 시간도 공부로 인정할지
+    return { seeds: db.config.seeds, seedUsers: seedIds.length, outsideStudy: !!db.config.outsideStudy };
   },
   'GET /api/admin/requests': () => ({
     requests: Object.entries(db.schools.requests).map(([key, r]) => ({ key, name: r.name, count: r.users.length, status: r.status, into: r.into, ts: r.ts })).sort((a, b) => b.ts - a.ts),
@@ -755,7 +756,7 @@ const routes = {
     const date = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : dateKey();
     const o = { school: q.get('school') || undefined, dept: q.get('dept') || undefined, userId: q.get('userId') || undefined };
     const lg = q.get('period') === 'month' ? leagueMonth(date, o) : league(date, o);
-    return { ...lg, seeds: !!(db.config.seeds && seedIds.length), firstMonth: db.config.seeds && seedIds.length ? SEED_FROM.slice(0, 7) : firstRealMonth() }; //데모 사용자가 섞여 있는지 · 볼 수 있는 가장 이른 달
+    return { ...lg, outsideStudy: !!db.config.outsideStudy, seeds: !!(db.config.seeds && seedIds.length), firstMonth: db.config.seeds && seedIds.length ? SEED_FROM.slice(0, 7) : firstRealMonth() }; //데모 사용자가 섞여 있는지 · 볼 수 있는 가장 이른 달
   },
 };
 

@@ -51,7 +51,7 @@ function stateNow() {
   const r = rt();
   if (!ST.settings.studyMode) return 'off';
   if (r.idle === 'locked') return 'away';                                  //화면이 잠겼을 때만 멈춤 (입력이 없다고 멈추지는 않음)
-  if (!r.focused) return 'outside';
+  if (!r.focused) return ST.league?.outsideStudy ? 'study' : 'outside';    //관리자가 켜 두면 크롬 밖 프로그램 시간도 공부로 침
   return r.kind || 'neutral';
 }
 

@@ -324,6 +324,16 @@ test('관리자: 비밀번호(기본 1234)가 있어야 하고, 데모 데이터
   } finally { await s.stop(); }
 });
 
+test('관리자: 크롬 밖 프로그램도 공부로 치기는 기본 꺼짐이고 관리자만 바꿀 수 있으며, 대항전 응답으로 확장 프로그램에 전달됨', async () => {
+  assert.equal((await api(srv.url, '/api/admin/config')).json.outsideStudy, false);
+  assert.equal((await api(srv.url, '/api/league')).json.outsideStudy, false);
+  assert.equal((await api(srv.url, '/api/admin/config', { outsideStudy: true }, '')).status, 403, '비밀번호 없이 바뀜');
+  assert.equal((await api(srv.url, '/api/admin/config', { outsideStudy: true })).json.outsideStudy, true);
+  assert.equal((await api(srv.url, '/api/league')).json.outsideStudy, true);
+  await api(srv.url, '/api/admin/config', { outsideStudy: false });
+  assert.equal((await api(srv.url, '/api/league')).json.outsideStudy, false);
+});
+
 test('안정성: 깨진 주소(%가 잘못된 것)를 받아도 서버가 꺼지지 않음', async () => {
   const r = await fetch(srv.url + '/app/%E0%A4%A');
   assert.equal(r.status, 404);

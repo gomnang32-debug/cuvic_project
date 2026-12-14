@@ -25,7 +25,7 @@ function normalize(raw) {
   for (const k of ['users', 'days', 'events', 'ranks']) db[k] = dict(db[k]);
   for (const k of Object.keys(db.days)) db.days[k] = dict(db.days[k]);
   db.schools = { approved: dict(db.schools?.approved), requests: dict(db.schools?.requests) };
-  db.config = { seeds: true, ...(db.config || {}) };                     //관리자 설정 (데모 데이터 켜기/끄기)
+  db.config = { seeds: true, outsideStudy: false, ...(db.config || {}) };  //관리자 설정 (데모 데이터, 크롬 밖 공부 인정)
   return db;
 }
 
